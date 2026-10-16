@@ -104,4 +104,29 @@ class SearchControllerTest < ActionController::TestCase
       end
     end
   end
+
+  test 'global provider search excludes other private spaces' do
+    constraints = []
+    search_scope = Object.new
+    search_scope.define_singleton_method(:without) do |field, value|
+      constraints << [field, value]
+    end
+    search_scope.define_singleton_method(:with) { |*| }
+    search_scope.define_singleton_method(:fulltext) { |*| }
+    search_scope.define_singleton_method(:paginate) { |*| }
+    search_scope.define_singleton_method(:current_user) { nil }
+    search_scope.define_singleton_method(:search_params) { 'provider' }
+    search_method = lambda do |model, &block|
+      search_scope.instance_eval(&block) if model == ContentProvider
+      MockSearch.new([])
+    end
+
+    with_settings(solr_enabled: true) do
+      Sunspot.stub(:search, search_method) do
+        get :index, params: { q: 'provider' }
+        assert_response :success
+        assert_includes constraints, [:space_id, [spaces(:private_space).id]]
+      end
+    end
+  end
 end

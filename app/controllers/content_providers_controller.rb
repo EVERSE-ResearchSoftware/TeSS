@@ -54,6 +54,7 @@ class ContentProvidersController < ApplicationController
     authorize ContentProvider
     @content_provider = ContentProvider.new(content_provider_params)
     @content_provider.user = current_user
+    @content_provider.space = current_space
 
     respond_to do |format|
       if @content_provider.save
@@ -95,7 +96,9 @@ class ContentProvidersController < ApplicationController
 
   # Use callbacks to share common setup or constraints between actions.
   def set_content_provider
-    @content_provider = ContentProvider.friendly.find(params[:id])
+    provider = ContentProvider.friendly.find(params[:id])
+    authorize provider, :shown?
+    @content_provider = provider
   end
 
   # Never trust parameters from the scary internet, only allow the white list through.

@@ -9,6 +9,7 @@ class ContentProvider < ApplicationRecord
   include IdentifiersDotOrg
   include HasFriendlyId
   include CurationQueue
+  include InSpace
 
   has_many :materials, dependent: :destroy
   has_many :events, dependent: :destroy
@@ -93,11 +94,11 @@ class ContentProvider < ApplicationRecord
     content_provider = nil
 
     if given_content_provider.url.present?
-      content_provider = self.find_by_url(given_content_provider.url)
+      content_provider = visible_in_space.find_by_url(given_content_provider.url)
     end
 
     if given_content_provider.title.present?
-      content_provider ||= self.where(title: given_content_provider.title).last
+      content_provider ||= visible_in_space.where(title: given_content_provider.title).last
     end
 
     content_provider

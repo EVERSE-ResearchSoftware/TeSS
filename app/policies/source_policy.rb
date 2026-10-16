@@ -1,4 +1,10 @@
 class SourcePolicy < ScrapedResourcePolicy
+  class Scope < ApplicationPolicy::Scope
+    def resolve
+      scope.where(content_provider_id: ContentProvider.visible_in_space.select(:id))
+    end
+  end
+
   def show?
     user_management? || administration?
   end

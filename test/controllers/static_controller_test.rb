@@ -850,4 +850,27 @@ class StaticControllerTest < ActionController::TestCase
     get :home
     assert_select 'head title', text: 'TeSS Test Instance'
   end
+
+  test 'home provider grid and configured carousel exclude providers from other private spaces' do
+    mock_images
+    provider = content_providers(:goblet)
+    provider.update!(space: spaces(:private_space))
+    provider.update_column(:image_file_size, 100)
+
+    with_settings(site: { home_page: { provider_carousel: true, provider_grid: true, featured_providers: [provider.id] } }) do
+      get :home
+      assert_response :success
+      refute_includes assigns(:content_providers), provider
+      assert_select 'a[href=?]', content_provider_path(provider), count: 0
+
+      spaces(:private_space).groups << groups(:one)
+      groups(:one).users << users(:regular_user)
+      sign_in users(:regular_user)
+      with_host(spaces(:private_space).host) do
+        get :home
+        assert_response :success
+        assert_includes assigns(:content_providers), provider
+      end
+    end
+  end
 end
