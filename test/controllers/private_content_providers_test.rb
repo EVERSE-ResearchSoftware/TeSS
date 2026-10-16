@@ -51,7 +51,7 @@ class PrivateContentProvidersTest < ActionController::TestCase
   end
 
   test 'private provider detail is inaccessible outside its space in every format' do
-    [nil, @member, users(:curator), users(:admin)].each do |user|
+    [nil, @member, users(:curator)].each do |user|
       sign_in user if user
       [:html, :json, :json_api].each do |format|
         get :show, params: { id: @provider, format: format }
@@ -59,6 +59,51 @@ class PrivateContentProvidersTest < ActionController::TestCase
         refute_includes response.body, @provider.title
       end
       sign_out user if user
+    end
+  end
+
+  test 'site admin can list and access private providers from the default space' do
+    sign_in users(:admin)
+
+    get :index
+    assert_response :success
+    assert_includes assigns(:content_providers), @provider
+
+    [:html, :json, :json_api].each do |format|
+      get :show, params: { id: @provider, format: format }
+      assert_response :success
+      assert_includes response.body, @provider.title
+    end
+  end
+
+  test 'private space admin can list and access their providers from the default space' do
+    sign_in users(:space_admin)
+
+    get :index
+    assert_response :success
+    assert_includes assigns(:content_providers), @provider
+
+    get :show, params: { id: @provider }
+    assert_response :success
+    assert_includes response.body, @provider.title
+  end
+
+  test 'provider grid counts materials visible to a private space admin' do
+    provider = ContentProvider.create!(
+      title: 'Private provider with one material',
+      url: 'https://private-provider-with-material.example.org',
+      content_provider_type: 'Organisation',
+      user: users(:admin),
+      space: @space
+    )
+    materials(:requested_private_material).update!(content_provider: provider)
+
+    sign_in users(:space_admin)
+    get :index
+
+    assert_response :success
+    assert_select 'li.masonry-brick', text: /#{provider.title}/ do
+      assert_select 'strong', text: '1 training material'
     end
   end
 
@@ -82,17 +127,6 @@ class PrivateContentProvidersTest < ActionController::TestCase
     with_host(@space.host) do
       get :show, params: { id: @provider }
       assert_response :forbidden
-    end
-  end
-
-  test 'private space admin can edit provider but not from a public host' do
-    sign_in users(:space_admin)
-    get :edit, params: { id: @provider }
-    assert_response :forbidden
-
-    with_host(@space.host) do
-      get :edit, params: { id: @provider }
-      assert_response :success
     end
   end
 

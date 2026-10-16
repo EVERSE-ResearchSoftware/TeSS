@@ -1,14 +1,17 @@
 # The controller for actions related to the curator model
 class CuratorController < ApplicationController
-  CURATION_ACTIONS = %w(material.add_term event.add_term material.reject_term event.reject_term material.approval_status_changed event.approval_status_changed).freeze
+  CURATION_ACTIONS = %w(material.add_term event.add_term material.reject_term event.reject_term
+                        material.approval_status_changed event.approval_status_changed source.approval_status_changed).freeze
   CURATABLE_TYPES = {
     'materials' => Material,
-    'events'    => Event
+    'events'    => Event,
+    'sources'   => Source
   }.freeze
 
   APPROVAL_FEATURE_FLAGS = {
     'materials' => 'material_under_admin_approval',
-    'events'    => 'event_under_admin_approval'
+    'events'    => 'event_under_admin_approval',
+    'sources'   => 'sources'
   }.freeze
 
   before_action :check_curator

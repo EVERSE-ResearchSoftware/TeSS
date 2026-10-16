@@ -1,4 +1,4 @@
-<% cache([content_provider, Space.current_space.id], expires_in: 6.hours) do %>
+<% cache([content_provider, Space.current_space.id, resource_visibility_cache_key], expires_in: 6.hours) do %>
   <li class="masonry-brick media-item <%="long" if TeSS::Config.site.fetch('content_provider_grid_long', true)%>")>
     <%= link_to content_provider, class: 'link-overlay' do %>
       <%= image_tag content_provider.image.url, class: 'media-image listing_image' %>
@@ -9,16 +9,18 @@
         <%= render_sanitized_markdown truncate(content_provider.description, length: 300, separator: ' ') %>
       </div>
 
-      <% materials = content_provider.materials.visible_in_space.not_disabled %>
-      <% if materials.any? %>
-        <div><strong><%= pluralize(materials.count, 'training material') %></strong></div>
+      <% materials_count = visible_resource_count(content_provider.materials.not_disabled) %>
+      <% if materials_count.positive? %>
+        <div><strong><%= pluralize(materials_count, 'training material') %></strong></div>
       <% end %>
 
-      <% events = content_provider.events.visible_in_space.not_disabled %>
-      <% if events.any? %>
+      <% events = content_provider.events.not_disabled %>
+      <% upcoming_events_count = visible_resource_count(events.not_finished) %>
+      <% past_events_count = visible_resource_count(events.finished) %>
+      <% if upcoming_events_count.positive? || past_events_count.positive? %>
         <div>
-          <strong><%= pluralize(events.not_finished.count, 'event') %></strong>
-          <em>(<%= pluralize(events.finished.count, 'past event') %>)</em>
+          <strong><%= pluralize(upcoming_events_count, 'event') %></strong>
+          <em>(<%= pluralize(past_events_count, 'past event') %>)</em>
         </div>
       <% end %>
 

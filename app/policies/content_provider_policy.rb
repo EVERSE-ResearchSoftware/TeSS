@@ -1,14 +1,17 @@
 class ContentProviderPolicy < ScrapedResourcePolicy
   class Scope < ApplicationPolicy::Scope
     def resolve
-      scope.visible_in_space
+      return scope.all if user&.is_admin?
+
+      visible = scope.visible_in_space
+      return visible unless user
+
+      admin_space_ids = user.space_roles.where(key: 'admin').pluck(:space_id)
+      if admin_space_ids.any?
+        visible = visible.or(scope.where(space_id: admin_space_ids))
+      end
+      visible
     end
-  end
-
-  def shown?
-    return false if record.space&.is_private && record.space != Space.current_space
-
-    super
   end
 
   def show?

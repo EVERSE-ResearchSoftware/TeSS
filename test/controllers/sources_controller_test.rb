@@ -8,6 +8,7 @@ class SourcesControllerTest < ActionController::TestCase
 
   setup do
     mock_ingestions
+    mock_images
     @user = users(:regular_user)
     @source = sources(:first_source)
     @new_url = 'https://new.source.loc/sitemap.xml'
@@ -44,6 +45,35 @@ class SourcesControllerTest < ActionController::TestCase
     get :index
     assert_response :success
     assert_not_empty assigns(:sources), 'sources is empty'
+  end
+
+  test 'admin can list sources belonging to private providers from the default space' do
+    provider = content_providers(:goblet)
+    provider.update!(space: spaces(:private_space))
+    source = sources(:approval_requested_source)
+    source.update!(content_provider: provider)
+
+    sign_in users(:admin)
+    get :index
+
+    assert_response :success
+    assert_includes assigns(:sources), source
+  end
+
+  test 'private space admin can list sources belonging to their private provider' do
+    private_space = spaces(:private_space)
+    space_admin = users(:space_admin)
+    space_admin.space_roles.find_or_create_by!(space: private_space, key: 'admin')
+    provider = content_providers(:goblet)
+    provider.update!(space: private_space)
+    source = sources(:approval_requested_source)
+    source.update!(content_provider: provider, space: private_space)
+
+    sign_in space_admin
+    get :index
+
+    assert_response :success
+    assert_includes assigns(:sources), source
   end
 
   test 'admin should get index with solr enabled' do
@@ -161,7 +191,7 @@ class SourcesControllerTest < ActionController::TestCase
   end
 
   test 'user should get edit for approved source' do
-    source = sources(:first_source)
+    source = sources(:enabled_source)
     user = source.user
     sign_in user
     assert source.approved?

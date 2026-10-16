@@ -1,5 +1,6 @@
 <div class="wrapper collapsing-wrapper">
   <div class="collapsing-sidebar" id="sidebar">
+    <%= render partial: 'common/space_info', locals: { resource: @content_provider } %>
     <%= render partial: 'content_providers/partials/content_provider_info', locals: { content_provider: @content_provider } %>
     <%= render partial: 'content_providers/partials/content_provider_sidebar', locals: { content_provider: @content_provider } %>
   </div>

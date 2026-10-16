@@ -48,6 +48,13 @@ module ApplicationHelper
   # Currencies that have priority in the currency selection menu. Using ISO 4217 code.
   PRIORITY_CURRENCIES = %w[EUR GBP]
 
+  # Distinguishing the different types in the `/curate/resources` page
+  RESOURCE_ICONS = {
+    'Material' => 'fa-book',
+    'Event'    => 'fa-calendar',
+    'Source'   => 'fa-database'
+  }.freeze
+
   def scrape_status_icon(record, size = nil)
     return unless record.respond_to?(:last_scraped)
 
@@ -774,4 +781,8 @@ module ApplicationHelper
     end
   end
 
+  def resource_type_icon(type)
+    icon = RESOURCE_ICONS[type.to_s] || 'fa-cube'
+    content_tag(:i, nil, class: "fa #{icon}")
+  end
 end
