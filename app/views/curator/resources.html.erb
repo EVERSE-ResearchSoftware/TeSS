@@ -32,7 +32,8 @@
   <div class="form-inline">
     <%= label_tag 'type', 'Type:' %>
     <%= select_tag 'type',
-                   options_for_select([['All Types', 'all'], ['Materials', 'materials'], ['Events', 'events']], @type),
+                   options_for_select([['All Types', 'all'], ['Materials', 'materials'], ['Events', 'events'],
+                                       ['Sources', 'sources']], @type),
                    onchange: "window.location = '#{curate_resources_path}?' + $.param($.extend(#{filter_params.to_json}, { type: this.value, page: 1 }));",
                    class: 'form-control input-sm' %>
   </div>
@@ -50,7 +51,7 @@
     <div class="form-inline">
       <%= label_tag 'content_provider_id', 'Provider:' %>
       <%= select_tag 'content_provider_id',
-                     options_from_collection_for_select(ContentProvider.visible_in_space.order(:title), :id, :title, params[:content_provider_id]),
+                     options_from_collection_for_select(policy_scope(ContentProvider).order(:title), :id, :title, params[:content_provider_id]),
                      include_blank: 'All Providers',
                      onchange: "window.location = '#{curate_resources_path}?' + $.param($.extend(#{filter_params.to_json}, { content_provider_id: this.value, page: 1 }));",
                      class: 'form-control input-sm' %>
@@ -90,11 +91,17 @@
               <% resource = activity.trackable %>
               <% next unless resource %>
               <li style="margin-bottom: 8px;">
-                <span class="label label-default"><%= activity.trackable_type %></span>
+                <span class="label label-default">
+                  <%= resource_type_icon(activity.trackable_type) %> <%= activity.trackable_type %>
+                </span>
+                &nbsp;
                 <strong><%= link_to resource.title, resource, target: '_blank' %></strong>
 
                 <% if TeSS::Config.feature['sources'] && resource.respond_to?(:content_provider) && resource.content_provider %>
                   | Provider: <%= link_to resource.content_provider.title, resource.content_provider, target: '_blank' %>
+                  <% if resource.respond_to?(:last_scraped_by_source) && resource.last_scraped_by_source %>
+                    | Source: <%= link_to resource.last_scraped_by_source.url.presence || "Source ##{resource.last_scraped_by_source.id}", resource.last_scraped_by_source, target: '_blank' %>
+                  <% end %>
                 <% end %>
 
                 <% if TeSS::Config.feature['spaces'] %>
@@ -105,8 +112,6 @@
                       Private 
                     <% end %>
                     Space: <%= link_to resource.space.title, space_path(resource.space), target: '_blank' %>
-                  <% else %>
-                    | Space: Default
                   <% end %>
                 <% end %>
                 <br/>
@@ -125,6 +130,7 @@
                   by <%= activity.owner.try(:username) || 'System' %> <%= time_ago_in_words(activity.created_at) %> ago
                 </small>
               </li>
+              <hr>
             <% end %>
           </ul>
         <% else %>
