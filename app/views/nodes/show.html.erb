@@ -16,8 +16,8 @@
     </div>
     <div class="my-3">
       <% resource_limit = 30 %>
-      <% content_providers = @node.content_providers.from_verified_users.limit(resource_limit) %>
-      <% content_providers_count = @node.content_providers.from_verified_users.count %>
+      <% content_providers = @node.content_providers.visible_in_space.from_verified_users.limit(resource_limit) %>
+      <% content_providers_count = @node.content_providers.visible_in_space.from_verified_users.count %>
       <% materials = @node.related_materials.in_current_space.from_verified_users.limit(resource_limit) %>
       <% materials_count =  @node.related_materials.in_current_space.from_verified_users.count %>
       <% upcoming_events = @node.related_events.in_current_space.from_verified_users.not_finished %>

@@ -3,6 +3,10 @@ class NodeSerializer < ApplicationSerializer
 
   has_many :content_providers
 
+  def content_providers
+    object.content_providers.visible_in_space
+  end
+
   def staff
     object.staff.map do |staff|
       {

@@ -50,7 +50,7 @@
     <div class="form-inline">
       <%= label_tag 'content_provider_id', 'Provider:' %>
       <%= select_tag 'content_provider_id',
-                     options_from_collection_for_select(ContentProvider.order(:title), :id, :title, params[:content_provider_id]),
+                     options_from_collection_for_select(ContentProvider.visible_in_space.order(:title), :id, :title, params[:content_provider_id]),
                      include_blank: 'All Providers',
                      onchange: "window.location = '#{curate_resources_path}?' + $.param($.extend(#{filter_params.to_json}, { content_provider_id: this.value, page: 1 }));",
                      class: 'form-control input-sm' %>

@@ -52,6 +52,7 @@ class StaticController < ApplicationController
 
   def set_content_providers
     ContentProvider
+      .visible_in_space
       .from_verified_users
       .where.not(image_file_size: nil)
       .sample(24)
@@ -92,7 +93,7 @@ class StaticController < ApplicationController
     count_strings['materials'] = Space.current_space.materials.count
     count_strings['workflows'] = Space.current_space.workflows.count
     count_strings['learning_paths'] = Space.current_space.learning_paths.count
-    count_strings['content_providers'] = ContentProvider.count
+    count_strings['content_providers'] = ContentProvider.visible_in_space.count
     count_strings['trainers'] = Trainer.count
     count_strings
   end

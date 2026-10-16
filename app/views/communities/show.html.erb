@@ -34,7 +34,7 @@
     <% end %>
     <% if @community.featured_providers %>
       <% cache(['community', @community.id, 'featured_provider'], expires_in: 24.hours) do %>
-        <% prov = ContentProvider.joins(:node).where(**@community.featured_providers).select { |p| p.materials.any? || p.events.not_finished.any? }.sample %>
+        <% prov = ContentProvider.visible_in_space.joins(:node).where(**@community.featured_providers).select { |p| p.materials.any? || p.events.not_finished.any? }.sample %>
         <section id="featured_provider">
           <h5 class="text-center">Featured Provider</h5>
           <%= render partial: 'common/masonry_grid', locals: { objects: [prov] } %>

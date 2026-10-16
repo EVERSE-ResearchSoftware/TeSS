@@ -21,6 +21,7 @@ class Space < ApplicationRecord
   has_many :learning_paths
   has_many :learning_path_topics
   has_many :subscriptions
+  has_many :content_providers
   has_many :space_roles, dependent: :destroy
   has_many :space_role_users, through: :space_roles, source: :user, class_name: 'User'
   has_many :administrator_roles, -> { where(key: :admin) }, class_name: 'SpaceRole'
@@ -190,6 +191,7 @@ class Space < ApplicationRecord
   # are always deleted.
   def handle_associations_on_destroy
     associations = [
+      :content_providers,
       :materials,
       :events,
       :workflows,

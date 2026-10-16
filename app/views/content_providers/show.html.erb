@@ -21,15 +21,17 @@
 
     <div class="my-3">
       <% resource_limit = 30 %>
-      <% materials = @content_provider.materials.in_current_space.from_verified_users.not_disabled.limit(resource_limit) %>
-      <% materials_count =  @content_provider.materials.in_current_space.from_verified_users.not_disabled.count %>
-      <% upcoming_events = @content_provider.events.in_current_space.from_verified_users.not_finished.not_disabled.order(start: :asc) %>
-      <% past_events = @content_provider.events.in_current_space.from_verified_users.finished.not_disabled %>
+      <% visible_materials = policy_scope(@content_provider.materials.visible_in_space.in_current_space).from_verified_users.not_disabled %>
+      <% visible_events = policy_scope(@content_provider.events.visible_in_space.in_current_space).from_verified_users.not_disabled %>
+      <% materials = visible_materials.limit(resource_limit) %>
+      <% materials_count = visible_materials.count %>
+      <% upcoming_events = visible_events.not_finished.order(start: :asc) %>
+      <% past_events = visible_events.finished %>
       <% events = upcoming_events.limit(resource_limit) %>
-      <% e = @content_provider.events.in_current_space.from_verified_users.not_disabled %>
+      <% e = visible_events %>
       <% events_count = e.count %>
       <% not_finished_events_count = e.not_finished.count %>
-      <% sources = @content_provider.sources.order(enabled: :desc, finished_at: :desc) %>
+      <% sources = @content_provider.sources.visible_in_space.order(enabled: :desc, finished_at: :desc) %>
       <% activator = tab_activator %>
       <ul class="nav nav-tabs">
         <% if feature_enabled?('materials') %>
