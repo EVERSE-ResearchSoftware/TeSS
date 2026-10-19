@@ -19,6 +19,7 @@ The TeSS code is open source and available under a [BSD 3-Clause license](LICENS
 - Semantic web-friendly - [Bioschemas](https://bioschemas.org/) and [EDAM Ontology](https://edamontology.org/) integration
 - Administration and curation features for managing users and content
 - Customization options
+- Optional [APICURON contribution credits](docs/apicuron.md)
 
 ## Contributing
 

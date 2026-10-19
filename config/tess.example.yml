@@ -1,5 +1,9 @@
 default: &default
   base_url: http://localhost:3000
+  apicuron:
+    enabled: false
+    resource_id: everse-tess
+    endpoint: https://apicuron.org/api/reports
   contact_email: contact@example.com
   sender_email: no-reply@localhost
   twitter_handle: # @handle

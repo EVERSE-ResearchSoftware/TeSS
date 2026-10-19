@@ -23,6 +23,7 @@ class Event < ApplicationRecord
   include HasTermsAndSynonyms
   include HasLanguage
   include InSpace
+  include ApicuronCreditable
   include HasPeople
 
   before_validation :fix_keywords, on: :create, if: :scraper_record

@@ -5,6 +5,9 @@ sitemap:
 subscriptions:
   every: day
   at: '2am'
+apicuron:
+  every: day
+  at: '2am'
 ingestions:
   every: day
   at: '3am'

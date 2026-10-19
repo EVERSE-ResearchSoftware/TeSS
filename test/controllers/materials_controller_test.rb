@@ -31,6 +31,35 @@ class MaterialsControllerTest < ActionController::TestCase
   # INDEX, NEW, EDIT, CREATE, SHOW, BREADCRUMBS, TABS, API CHECKS
 
   # INDEX TESTS
+  test 'JSON registration queues an APICURON credit without an HTTP request to APICURON' do
+    @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
+    sign_in @user
+    with_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: false }) do
+      assert_difference('ApicuronCredit.count', 1) do
+        post :create, params: { material: { title: 'APICURON API registration', description: 'Training',
+                                           url: 'https://example.org/api-material' }, format: :json }
+      end
+      assert_response :created
+      assert assigns(:material).registration_apicuron_credit.approved_at
+      assert_not_requested :post, TeSS::Config.apicuron['endpoint']
+    end
+  end
+
+  test 'administrators see successful APICURON credits on material pages with approvals disabled' do
+    @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
+    sign_in users(:admin)
+    with_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: false }) do
+      credit = @material.apicuron_credit(activity_term: 'register_material', approved: true)
+      credit.update!(submitted_at: Time.current)
+      get :show, params: { id: @material.id }
+      assert_response :success
+      assert_select '.apicuron-submitted', text: /successfully credited/
+      sign_in @user
+      get :show, params: { id: @material.id }
+      assert_select '.apicuron-credit-status', count: 0
+    end
+  end
+
   test 'should get index' do
     get :index
     assert_response :success

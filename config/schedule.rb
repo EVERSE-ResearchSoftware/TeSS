@@ -31,6 +31,12 @@ else
   end
 end
 
+# Submit APICURON credits
+every schedules.dig('apicuron', 'every')&.to_sym || :day,
+      at: schedules.dig('apicuron', 'at') || '2am' do
+  rake 'tess:apicuron_report'
+end
+
 # Process ingestions
 if !schedules['ingestions'].nil?
   every :"#{schedules['ingestions']['every']}", at: "#{schedules['ingestions']['at']}" do

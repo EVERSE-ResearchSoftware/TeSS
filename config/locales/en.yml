@@ -1,4 +1,12 @@
 en:
+  apicuron:
+    status:
+      eligible: 'APICURON: eligible for credit upon approval'
+      ineligible: 'APICURON: not eligible (requires a verified ORCID, a public space, and a manual registration)'
+      queued: 'APICURON: approved, queued for submission'
+      unrecorded: 'APICURON: eligible, awaiting backfill'
+      failed: 'APICURON: submission failed; pending retry'
+      submitted: 'APICURON: successfully credited'
   features:
     enabled: Features enabled
     about:

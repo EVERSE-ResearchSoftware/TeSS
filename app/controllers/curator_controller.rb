@@ -148,7 +148,10 @@ class CuratorController < ApplicationController
       end
     end
 
-    scope.includes(:user, :content_provider, (:space if klass.reflect_on_association(:space)))
+    associations = [:content_provider, { user: :profile }]
+    associations << :space if klass.reflect_on_association(:space)
+    associations << { apicuron_credits: { curator: :profile } } if klass.reflect_on_association(:apicuron_credits)
+    scope.includes(*associations)
   end
 
   def check_curator

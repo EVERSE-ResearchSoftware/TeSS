@@ -22,6 +22,7 @@ class Material < ApplicationRecord
   include HasTermsAndSynonyms
   include InSpace
   include HasPeople
+  include ApicuronCreditable
 
   APPROVAL_STATUS = {
     0 => :not_approved,

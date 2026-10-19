@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_15_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_19_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -71,6 +71,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_150000) do
     t.string "visitor_token"
     t.index ["user_id"], name: "index_ahoy_visits_on_user_id"
     t.index ["visit_token"], name: "index_ahoy_visits_on_visit_token", unique: true
+  end
+
+  create_table "apicuron_credits", force: :cascade do |t|
+    t.bigint "resource_id", null: false
+    t.string "resource_type", null: false
+    t.bigint "curator_id"
+    t.string "activity_term", null: false
+    t.datetime "occurred_at", null: false
+    t.jsonb "report", null: false
+    t.datetime "approved_at"
+    t.datetime "submitted_at"
+    t.datetime "last_attempted_at"
+    t.text "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["curator_id"], name: "index_apicuron_credits_on_curator_id"
+    t.index ["resource_type", "resource_id"], name: "index_apicuron_credits_on_resource"
+    t.index ["resource_type", "resource_id", "activity_term", "occurred_at"], name: "index_apicuron_credits_on_contribution", unique: true
+    t.index ["submitted_at"], name: "index_apicuron_credits_on_submitted_at"
   end
 
   create_table "autocomplete_suggestions", force: :cascade do |t|
@@ -710,6 +729,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_150000) do
     t.index ["user_id"], name: "index_workflows_on_user_id"
   end
 
+  add_foreign_key "apicuron_credits", "users", column: "curator_id", on_delete: :nullify
   add_foreign_key "bans", "users"
   add_foreign_key "bans", "users", column: "banner_id"
   add_foreign_key "collaborations", "users"
