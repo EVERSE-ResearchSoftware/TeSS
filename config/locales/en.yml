@@ -1,12 +1,44 @@
 en:
   apicuron:
+    admin_only: 'Only site administrators can review APICURON activities.'
+    disabled: 'APICURON reporting is disabled.'
+    select_activities: 'Select at least one activity to validate.'
+    not_validatable: 'This activity is not eligible for validation or has already been validated.'
+    validated:
+      one: 'One activity validated for APICURON reporting.'
+      other: '%{count} activities validated for APICURON reporting.'
+    dashboard:
+      title: 'Curate APICURON activities'
+      description: 'Review TeSS activities and validate their reports for APICURON submission.'
+      status: 'Report status'
+      activity: 'Activity term'
+      participant: 'Participant'
+      resource: 'Resource'
+      occurred_at: 'Activity time'
+      validation: 'Validated by site admin'
+      select: 'Select'
+      select_activity: 'Select activity %{id}'
+      deleted_user: 'Deleted user'
+      unavailable_resource: 'Resource unavailable'
+      filter: 'Filter'
+      validate_selected: 'Validate selected activities'
+      confirm: 'Validate these activities for reporting to APICURON?'
+    filters:
+      awaiting_validation: 'Awaiting admin validation'
+      awaiting_approval: 'Awaiting resource approval'
+      pending: 'Pending submission'
+      submitted: 'Submitted'
+      failed: 'Failed'
+      all: 'All'
     status:
-      eligible: 'APICURON: eligible for credit upon approval'
-      ineligible: 'APICURON: not eligible (requires a verified ORCID, a public space, and a manual registration)'
+      eligible: 'APICURON: activity eligible upon resource approval'
+      ineligible: 'APICURON: activity not eligible for reporting'
+      awaiting_approval: 'APICURON: awaiting resource approval'
+      awaiting_validation: 'APICURON: awaiting site admin validation'
       queued: 'APICURON: approved, queued for submission'
       unrecorded: 'APICURON: eligible, awaiting backfill'
       failed: 'APICURON: submission failed; pending retry'
-      submitted: 'APICURON: successfully credited'
+      submitted: 'APICURON: report successfully submitted'
   features:
     enabled: Features enabled
     about:

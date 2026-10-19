@@ -5,6 +5,9 @@ class Profile < ApplicationRecord
 
   auto_strip_attributes :firstname, :surname, :website, squish: false
   belongs_to :user, inverse_of: :profile
+  has_many :apicuron_reports, as: :resource, inverse_of: :resource
+  before_save :set_trainer_registration_time
+  after_save :record_apicuron_trainer_activity
 
   validates :firstname, :surname, :description, presence: true, if: :public?
   validates :website, url: true, http_url: { allow_inaccessible: true }, allow_blank: true
@@ -20,6 +23,15 @@ class Profile < ApplicationRecord
 
   def self.facet_fields
     field_list = %w( full_name )
+  end
+
+  def record_apicuron_trainer_activity
+    return unless public? && ApicuronReport.activity_enabled?('register_as_a_trainer')
+
+    timestamp = trainer_registered_at || created_at
+    entity_uri = "#{TeSS::Config.base_url.chomp('/')}#{Rails.application.routes.url_helpers.trainer_path(self)}"
+    ApicuronReport.record_activity(resource: self, participant: user, activity_term: 'register_as_a_trainer',
+                                  timestamp: timestamp, entity_uri: entity_uri, approved: true)
   end
 
   def full_name
@@ -80,6 +92,12 @@ class Profile < ApplicationRecord
   end
 
   private
+
+  def set_trainer_registration_time
+    return unless public?
+
+    self.trainer_registered_at ||= persisted? && public_in_database ? created_at : Time.current
+  end
 
   def check_public
     public ? self.type = 'Trainer' : self.type = 'Profile'

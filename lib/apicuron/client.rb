@@ -8,7 +8,7 @@ module Apicuron
       api_key = ENV['APICURON_API_KEY'].presence || Rails.application.config.secrets.apicuron_api_key
       raise Error, 'APICURON API key is missing' if api_key.blank?
 
-      uri = URI(TeSS::Config.apicuron.fetch('endpoint'))
+      uri = URI(ApicuronReport.configuration.fetch('endpoint'))
       raise Error, 'APICURON endpoint must use HTTPS' unless uri.is_a?(URI::HTTPS)
 
       request = Net::HTTP::Post.new(uri)

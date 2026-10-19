@@ -78,6 +78,11 @@
       <% end %>
 
       <% if is_admin %>
+        <% if ApicuronReport.enabled? %>
+          <li class="dropdown-item">
+            <%= link_to t('apicuron.dashboard.title'), curate_apicuron_path %>
+          </li>
+        <% end %>
         <li class="dropdown-item">
           <%= link_to rails_admin_path, title: t('menu.user.view_admin_console') do %>
             <i class="fa fa-cog"></i> <%= t('menu.user.admin_console') %>

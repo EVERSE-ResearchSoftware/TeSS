@@ -75,27 +75,19 @@ module CuratorsHelper
     when :approved
       content_tag(:span, t("resources.approval_status.#{status}"), class: 'label label-success')
     end
+  end
 
-    def apicuron_credit_status(resource)
-      return unless ApicuronCredit.enabled? && resource.respond_to?(:registration_apicuron_credit)
+  def apicuron_report_status(resource)
+    return unless ApicuronReport.enabled? && resource.respond_to?(:registration_apicuron_report)
 
-      credit = resource.registration_apicuron_credit
-      status = if credit&.submitted_at
-                 :submitted
-               elsif credit && !credit.deliverable?
-                 :ineligible
-               elsif credit&.last_error.present?
-                 :failed
-               elsif credit&.approved_at
-                 :queued
-               elsif !credit && resource.approved? && resource.registration_apicuron_eligible?
-                 :unrecorded
-               elsif resource.registration_apicuron_eligible?
-                 :eligible
-               else
-                 :ineligible
-               end
-      content_tag(:span, t("apicuron.status.#{status}"), class: "apicuron-credit-status apicuron-#{status}")
-    end
+    report = resource.registration_apicuron_report
+    status = if report
+               report.delivery_status
+             elsif resource.registration_apicuron_eligible?
+               resource.approved? ? :unrecorded : :eligible
+             else
+               :ineligible
+             end
+    content_tag(:span, t("apicuron.status.#{status}"), class: "apicuron-report-status apicuron-#{status}")
   end
 end

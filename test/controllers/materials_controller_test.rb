@@ -31,32 +31,32 @@ class MaterialsControllerTest < ActionController::TestCase
   # INDEX, NEW, EDIT, CREATE, SHOW, BREADCRUMBS, TABS, API CHECKS
 
   # INDEX TESTS
-  test 'JSON registration queues an APICURON credit without an HTTP request to APICURON' do
+  test 'JSON registration queues an APICURON activity without an HTTP request to APICURON' do
     @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
     sign_in @user
-    with_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: false }) do
-      assert_difference('ApicuronCredit.count', 1) do
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
+      assert_difference('ApicuronReport.count', 1) do
         post :create, params: { material: { title: 'APICURON API registration', description: 'Training',
                                            url: 'https://example.org/api-material' }, format: :json }
       end
       assert_response :created
-      assert assigns(:material).registration_apicuron_credit.approved_at
-      assert_not_requested :post, TeSS::Config.apicuron['endpoint']
+      assert_nil assigns(:material).registration_apicuron_report.approved_at
+      assert_not_requested :post, TeSS::Config.feature["apicuron"]['endpoint']
     end
   end
 
-  test 'administrators see successful APICURON credits on material pages with approvals disabled' do
+  test 'administrators see successful APICURON reports on material pages' do
     @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
     sign_in users(:admin)
-    with_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: false }) do
-      credit = @material.apicuron_credit(activity_term: 'register_material', approved: true)
-      credit.update!(submitted_at: Time.current)
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
+      activity = @material.apicuron_report(activity_term: 'register_material', approved: true)
+      activity.update!(submitted_at: Time.current)
       get :show, params: { id: @material.id }
       assert_response :success
-      assert_select '.apicuron-submitted', text: /successfully credited/
+      assert_select '.apicuron-submitted', text: /report successfully submitted/
       sign_in @user
       get :show, params: { id: @material.id }
-      assert_select '.apicuron-credit-status', count: 0
+      assert_select '.apicuron-activity-status', count: 0
     end
   end
 

@@ -29,32 +29,32 @@ end
   # INDEX, NEW, EDIT, CREATE, SHOW, BREADCRUMBS, TABS, API CHECKS
 
   # INDEX TESTS
-  test 'JSON registration queues an APICURON event credit' do
+  test 'JSON registration queues an APICURON event activity' do
     user = users(:regular_user)
     user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
     sign_in user
-    with_settings(apicuron: { enabled: true }, feature: { event_under_admin_approval: false }) do
-      assert_difference('ApicuronCredit.count', 1) do
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { event_under_admin_approval: true }) do
+      assert_difference('ApicuronReport.count', 1) do
         post :create, params: { event: { title: 'APICURON API event', url: 'https://example.org/api-event' },
                                format: :json }
       end
       assert_response :created
-      credit = assigns(:event).registration_apicuron_credit
-      assert_equal 'register_event', credit.activity_term
-      assert credit.approved_at
-      assert_not_requested :post, TeSS::Config.apicuron['endpoint']
+      activity = assigns(:event).registration_apicuron_report
+      assert_equal 'register_event', activity.activity_term
+      assert_nil activity.approved_at
+      assert_not_requested :post, TeSS::Config.feature["apicuron"]['endpoint']
     end
   end
 
-  test 'administrators see successful APICURON credits on event pages' do
+  test 'administrators see successful APICURON reports on event pages' do
     @event.user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
     sign_in users(:admin)
-    with_settings(apicuron: { enabled: true }, feature: { event_under_admin_approval: false }) do
-      credit = @event.apicuron_credit(activity_term: 'register_event', approved: true)
-      credit.update!(submitted_at: Time.current)
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { event_under_admin_approval: true }) do
+      activity = @event.apicuron_report(activity_term: 'register_event', approved: true)
+      activity.update!(submitted_at: Time.current)
       get :show, params: { id: @event.id }
       assert_response :success
-      assert_select '.apicuron-submitted', text: /successfully credited/
+      assert_select '.apicuron-submitted', text: /report successfully submitted/
     end
   end
 

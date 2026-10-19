@@ -14,7 +14,7 @@
         <%= broken_link_notice(@event) if @event.failing? %>
         <%= unverified_notice(@event) if @event.from_unverified_or_rejected? %>
         <% if current_user&.is_admin? %>
-          <p><%= apicuron_credit_status(@event) %></p>
+          <p><%= apicuron_report_status(@event) %></p>
         <% end %>
 
         <% if @event.event_types.any? %>

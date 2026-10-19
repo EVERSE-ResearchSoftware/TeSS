@@ -1,0 +1,73 @@
+<h2><%= t('apicuron.dashboard.title') %></h2>
+<p><%= t('apicuron.dashboard.description') %></p>
+
+<%= form_tag curate_apicuron_path, method: :get, class: 'form-inline' do %>
+  <%= label_tag :status, t('apicuron.dashboard.status') %>
+  <%= select_tag :status, options_for_select(
+        %w[awaiting_validation awaiting_approval pending submitted failed all].map { |status| [t("apicuron.filters.#{status}"), status] }, @status),
+        class: 'form-control' %>
+  <%= label_tag :activity_term, t('apicuron.dashboard.activity') %>
+  <%= select_tag :activity_term, options_for_select(ApicuronReport::IMPLEMENTED_TERMS, params[:activity_term]),
+        include_blank: t('apicuron.filters.all'), class: 'form-control' %>
+  <%= label_tag :participant_id, t('apicuron.dashboard.participant') %>
+  <%= select_tag :participant_id, options_from_collection_for_select(User.order(:username), :id, :username, params[:participant_id]),
+        include_blank: t('apicuron.filters.all'), class: 'form-control' %>
+  <%= submit_tag t('apicuron.dashboard.filter'), class: 'btn btn-default' %>
+<% end %>
+
+<%= form_tag validate_curate_apicuron_path, method: :post do %>
+  <table class="table table-striped">
+    <thead>
+      <tr>
+        <th><%= t('apicuron.dashboard.select') %></th>
+        <th><%= t('apicuron.dashboard.activity') %></th>
+        <th><%= t('apicuron.dashboard.participant') %></th>
+        <th><%= t('apicuron.dashboard.resource') %></th>
+        <th><%= t('apicuron.dashboard.occurred_at') %></th>
+        <th><%= t('apicuron.dashboard.status') %></th>
+        <th><%= t('apicuron.dashboard.validation') %></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @reports.each do |report| %>
+        <tr id="<%= dom_id(report) %>">
+          <td>
+            <% if report.submitted_at.nil? && report.validated_at.nil? && report.approved_at && report.deliverable? %>
+              <%= check_box_tag 'report_ids[]', report.id, false, aria: { label: t('apicuron.dashboard.select_activity', id: report.id) } %>
+            <% end %>
+          </td>
+          <td><%= report.activity_term %></td>
+          <td>
+            <%= report.participant ? link_to(report.participant.username, report.participant) : t('apicuron.dashboard.deleted_user') %>
+            <br/><%= report.report['curator_orcid'] %>
+          </td>
+          <td>
+            <% resource = report.resource %>
+            <% visible = resource && (resource.is_a?(Profile) ? resource.public? && policy(resource.becomes(Trainer)).shown? : policy(resource).shown?) %>
+            <% if visible %>
+              <%= link_to(resource.respond_to?(:title) ? resource.title : resource.full_name, report.report['entity_uri']) %>
+            <% else %>
+              <%= t('apicuron.dashboard.unavailable_resource') %>
+            <% end %>
+          </td>
+          <td><%= l(report.occurred_at, format: :short) %></td>
+          <td>
+            <%= content_tag :span, t("apicuron.status.#{report.delivery_status}"), class: "apicuron-report-status apicuron-#{report.delivery_status}" %>
+            <% if report.last_error.present? %>
+              <p class="text-danger"><%= report.last_error %></p>
+            <% end %>
+          </td>
+          <td>
+            <% if report.validated_at %>
+              <%= l(report.validated_at, format: :short) %>
+              <%= report.validated_by&.username %>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <%= submit_tag t('apicuron.dashboard.validate_selected'), class: 'btn btn-success',
+        data: { confirm: t('apicuron.dashboard.confirm') } %>
+<% end %>
+<%= will_paginate @reports %>

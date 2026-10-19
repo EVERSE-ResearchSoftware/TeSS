@@ -40,33 +40,25 @@ class CuratorControllerTest < ActionController::TestCase
     assert_select 'div.score', text: 'You have made 1 contribution'
   end
 
-  test 'resource dashboard shows APICURON eligibility and successful credit status' do
+  test 'resource dashboard does not include the separate APICURON activity review' do
     @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
-    with_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
       get :resources, params: { type: 'materials', status: 'requested' }
       assert_response :success
-      assert_select "#material_#{@requested_material.id} .apicuron-eligible", text: /eligible for credit upon approval/
-      assert_select "#material_#{@private_material.id} .apicuron-ineligible", text: /not eligible/
-
-      @requested_material.update!(approval_status: :approved)
-      credit = @requested_material.registration_apicuron_credit
-      credit.update!(submitted_at: Time.current)
-      get :resources, params: { type: 'materials', status: 'approved' }
-      assert_response :success
-      assert_select "#material_#{@requested_material.id} .apicuron-submitted", text: /successfully credited/
+      assert_select '.apicuron-report-status', count: 0
     end
   end
 
-  test 'bulk approval readies one APICURON credit per eligible resource' do
+  test 'bulk approval readies one APICURON activity per eligible resource' do
     @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
-    with_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
       post :bulk_approve, params: { status: 'requested', type: 'materials', approve_action: 'approve' }
       assert_response :redirect
-      credit = @requested_material.reload.registration_apicuron_credit
-      assert credit.approved_at
-      assert_equal @user, credit.curator
-      assert_empty @private_material.reload.apicuron_credits
-      assert_no_difference('ApicuronCredit.count') do
+      activity = @requested_material.reload.registration_apicuron_report
+      assert activity.approved_at
+      assert_equal @user, activity.participant
+      assert_empty @private_material.reload.apicuron_reports
+      assert_no_difference('ApicuronReport.count') do
         post :bulk_approve, params: { status: 'requested', type: 'materials', approve_action: 'approve' }
       end
     end

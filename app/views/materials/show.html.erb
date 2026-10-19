@@ -17,7 +17,7 @@
         <%= archived_notice(@material) if @material.archived? %>
         <%= unverified_notice(@material) if @material.from_unverified_or_rejected? %>
         <% if current_user&.is_admin? %>
-          <p><%= apicuron_credit_status(@material) %></p>
+          <p><%= apicuron_report_status(@material) %></p>
         <% end %>
 
         <!-- Field: title -->

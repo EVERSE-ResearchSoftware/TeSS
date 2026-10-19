@@ -78,6 +78,12 @@ class ActiveSupport::TestCase
     orig_config.each { |k, v| TeSS::Config[k] = v }
   end
 
+  def with_apicuron_settings(apicuron: {}, feature: {}, &block)
+    configuration = TeSS::Config.feature['apicuron'].deep_merge(apicuron.with_indifferent_access)
+    flags = { material_under_admin_approval: true, event_under_admin_approval: true }.merge(feature)
+    with_settings({ feature: flags.merge(apicuron: configuration) }, &block)
+  end
+
   # Allow a net request to bypass VCR and webmock
   def with_net_connection(&block)
     @__webmock_allow_net_connect = WebMock::Config.instance.allow_net_connect

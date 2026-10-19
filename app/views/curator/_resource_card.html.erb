@@ -70,7 +70,6 @@
       <div class="col-md-4 border-left">
         <small>
           Last updated: <%= time_ago_in_words(resource.updated_at) %> ago<br/>
-          <%= apicuron_credit_status(resource) %><br/>
           <% if resource.respond_to?(:scraper_record) && resource.scraper_record? %>
             <span class="label label-info">Ingested Record</span>
           <% end %>

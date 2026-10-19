@@ -8,7 +8,7 @@ class ApicuronReportWorker
                      IOError, SystemCallError, OpenSSL::SSL::SSLError].freeze
 
   def perform
-    return unless ApicuronCredit.enabled?
+    return unless ApicuronReport.enabled?
 
     after_id = 0
     loop do
@@ -25,21 +25,21 @@ class ApicuronReportWorker
   def submit_batch(after_id)
     error = nil
     last_id = nil
-    ApicuronCredit.transaction do
-      # Keep rows locked through submission so overlapping schedules cannot send the same credit.
-      credits = ApicuronCredit.pending.where('id > ?', after_id).order(:id)
+    ApicuronReport.transaction do
+      # Keep rows locked through submission so overlapping schedules cannot send the same activity.
+      reports = ApicuronReport.ready.where('id > ?', after_id).order(:id)
                              .lock('FOR UPDATE SKIP LOCKED').limit(BATCH_SIZE).to_a
-      last_id = credits.last&.id
-      credits = credits.select(&:deliverable?)
-      if credits.any?
+      last_id = reports.last&.id
+      reports = reports.select(&:deliverable?)
+      if reports.any?
         attempted_at = Time.current
         begin
-          Apicuron::Client.new.submit(credits.map(&:report))
-          credits.each { |credit| credit.update!(submitted_at: Time.current, last_attempted_at: attempted_at, last_error: nil) }
+          Apicuron::Client.new.submit(reports.map(&:report))
+          reports.each { |activity| activity.update!(submitted_at: Time.current, last_attempted_at: attempted_at, last_error: nil) }
         rescue *DELIVERY_ERRORS => e
           error = e
-          credits.each { |credit| credit.update!(last_attempted_at: attempted_at, last_error: e.message) }
-          Rails.logger.error("APICURON batch failed for credit IDs #{credits.map(&:id).join(',')}: #{e.message}")
+          reports.each { |activity| activity.update!(last_attempted_at: attempted_at, last_error: e.message) }
+          Rails.logger.error("APICURON batch failed for activity IDs #{reports.map(&:id).join(',')}: #{e.message}")
         end
       end
     end

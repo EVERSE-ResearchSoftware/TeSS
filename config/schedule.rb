@@ -31,7 +31,7 @@ else
   end
 end
 
-# Submit APICURON credits
+# Submit APICURON reports
 every schedules.dig('apicuron', 'every')&.to_sym || :day,
       at: schedules.dig('apicuron', 'at') || '2am' do
   rake 'tess:apicuron_report'
