@@ -4,6 +4,8 @@ class CuratorControllerTest < ActionController::TestCase
   include Devise::Test::ControllerHelpers
 
   setup do
+    mock_images
+
     @admin = users(:admin)
     sign_in @admin
 
@@ -21,6 +23,7 @@ class CuratorControllerTest < ActionController::TestCase
     @space_admin = users(:private_space_owner)
     @private_space = spaces(:private_space)
     @private_material = materials(:requested_private_material)
+    @requested_source = sources(:approval_requested_source)
   end
 
   test 'should get topic suggestions if curator' do
@@ -266,11 +269,11 @@ class CuratorControllerTest < ActionController::TestCase
 
   test 'should filter resources by user_id' do
     with_settings(feature: { material_under_admin_approval: true }) do
-      get :resources, params: { user_id: @user.id, status: 'all' }
+      get :resources, params: { user_id: @user.id, status: 'all', per_page: 100 }
       assert_response :success
       assert_includes assigns(:resources), @requested_material
 
-      get :resources, params: { user_id: @another_user.id, status: 'all' }
+      get :resources, params: { user_id: @another_user.id, status: 'all', per_page: 100 }
       assert_response :success
       refute_includes assigns(:resources), @requested_material
     end
@@ -442,5 +445,110 @@ class CuratorControllerTest < ActionController::TestCase
                               owner: user,
                               recipient: resource.user,
                               parameters: log_params
+  end
+
+  test 'should list requested sources in the resource curation queue' do
+    with_settings(feature: { sources: true }) do
+      get :resources, params: { type: 'sources', status: 'requested' }
+
+      assert_response :success
+      assert_includes assigns(:resources), @requested_source
+    end
+  end
+
+  test 'site admin can curate requested sources belonging to private providers in the default space' do
+    with_settings(feature: { sources: true }) do
+      provider = content_providers(:goblet)
+      provider.update!(space: @private_space)
+      @requested_source.update!(content_provider: provider)
+      filters = {
+        status: 'requested',
+        type: 'sources',
+        content_provider_id: provider.id,
+        space_id: 'default'
+      }
+
+      get :resources, params: filters
+
+      assert_response :success
+      assert_includes assigns(:resources), @requested_source
+      assert_select '#content_provider_id option[value=?]', provider.id.to_s
+
+      requested_source_count = provider.sources
+                                       .where(approval_status: Source::APPROVAL_STATUS_CODES[:requested])
+                                       .where(space_id: [Space.default&.id, nil])
+                                       .count
+      post :bulk_approve, params: filters.merge(approve_action: 'approve')
+
+      assert_redirected_to curate_resources_path
+      assert @requested_source.reload.approved?
+      assert_equal "#{requested_source_count} resource(s) successfully approved.", flash[:notice]
+    end
+  end
+
+  test 'private space admin can curate sources belonging to their private provider' do
+    with_settings(feature: { sources: true }) do
+      @space_admin.space_roles.find_or_create_by!(space: @private_space, key: 'admin')
+      provider = content_providers(:goblet)
+      provider.update!(space: @private_space)
+      @requested_source.update!(content_provider: provider, space: @private_space)
+      filters = {
+        status: 'requested',
+        type: 'sources',
+        content_provider_id: provider.id,
+        space_id: @private_space.id
+      }
+
+      sign_in @space_admin
+      get :resources, params: filters
+
+      assert_response :success
+      assert_includes assigns(:resources), @requested_source
+      assert_select '#content_provider_id option[value=?]', provider.id.to_s
+      assert_select '.curate-resource a[href=?]', source_path(@requested_source)
+      assert_select '.curate-resource a[href=?]', content_provider_path(provider)
+      assert_select '.curate-resource-buttons a', text: 'Approve'
+      assert_select '.curate-resource-buttons a', text: 'Reject'
+
+      requested_source_count = provider.sources
+                                       .where(approval_status: Source::APPROVAL_STATUS_CODES[:requested])
+                                       .where(space_id: @private_space.id)
+                                       .count
+      post :bulk_approve, params: filters.merge(approve_action: 'approve')
+
+      assert_redirected_to curate_resources_path
+      assert @requested_source.reload.approved?
+      assert_equal "#{requested_source_count} resource(s) successfully approved.", flash[:notice]
+    end
+  end
+
+  test 'should bulk approve and reject requested sources' do
+    with_settings(feature: { sources: true }) do
+      post :bulk_approve, params: { status: 'requested', type: 'sources', approve_action: 'approve' }
+
+      assert_redirected_to curate_resources_path
+      assert @requested_source.reload.approved?
+      assert_equal '1 resource(s) successfully approved.', flash[:notice]
+
+      approved_sources_count = Source.where(approval_status: Source::APPROVAL_STATUS_CODES[:approved]).count
+      post :bulk_approve, params: { status: 'approved', type: 'sources', approve_action: 'reject' }
+
+      assert_redirected_to curate_resources_path
+      assert @requested_source.reload.not_approved?
+      assert_equal "#{approved_sources_count} resource(s) successfully not approved.", flash[:notice]
+    end
+  end
+
+  test 'should not curate sources when the sources feature is disabled' do
+    with_settings(feature: { sources: false }) do
+      get :resources, params: { type: 'sources', status: 'requested' }
+      assert_response :success
+      assert_empty assigns(:resources)
+
+      post :bulk_approve, params: { status: 'requested', type: 'sources', approve_action: 'approve' }
+      assert_redirected_to curate_resources_path
+      assert @requested_source.reload.approval_requested?
+      assert_equal '0 resource(s) successfully approved.', flash[:notice]
+    end
   end
 end

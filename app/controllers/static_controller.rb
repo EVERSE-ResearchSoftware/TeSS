@@ -52,6 +52,7 @@ class StaticController < ApplicationController
 
   def set_content_providers
     ContentProvider
+      .visible_in_space
       .from_verified_users
       .where.not(image_file_size: nil)
       .sample(24)
@@ -87,12 +88,12 @@ class StaticController < ApplicationController
     count_strings = {}
     return count_strings if Space.current_space.default? && !TeSS::Config.site.dig('home_page', 'counters')
 
-    count_strings['events'] = Space.current_space.events.where.not(end: nil).where('events.end > ?', Time.zone.now).count
+    count_strings['events'] = policy_scope(Space.current_space.events.where.not(end: nil).where('events.end > ?', Time.zone.now)).count
     count_strings['last_month_events'] = Space.current_space.events.where('events.created_at > ?', 1.month.ago).count
-    count_strings['materials'] = Space.current_space.materials.count
+    count_strings['materials'] = policy_scope(Space.current_space.materials).count
     count_strings['workflows'] = Space.current_space.workflows.count
     count_strings['learning_paths'] = Space.current_space.learning_paths.count
-    count_strings['content_providers'] = ContentProvider.count
+    count_strings['content_providers'] = policy_scope(ContentProvider.visible_in_space).count
     count_strings['trainers'] = Trainer.count
     count_strings
   end

@@ -64,8 +64,13 @@ module Searchable
       accessible_space_ids = nil
       inaccessible_space_ids = nil
 
-      if has_space && (space.nil? || space.default?)
-        inaccessible_space_ids = Space.where(is_private: true).pluck(:id)
+      if has_space && (space.nil? || space.default?) && !user&.is_admin?
+        inaccessible_spaces = Space.where(is_private: true)
+        if user
+          accessible_admin_spaces = user.space_roles.where(key: 'admin').select(:space_id)
+          inaccessible_spaces = inaccessible_spaces.where.not(id: accessible_admin_spaces)
+        end
+        inaccessible_space_ids = inaccessible_spaces.pluck(:id)
       end
 
       filter_material_approval = name == 'Material' &&
@@ -164,6 +169,13 @@ module Searchable
         if filter_event_approval
           any_of do
             with(:approval_status, I18n.t('events.approval_status.approved'))
+            with(:user_id, user.id) if user.present?
+          end
+        end
+
+        if name == 'Source' && !user_can_curate_unapproved_in_space?(user, space)
+          any_of do
+            with(:approval_status, I18n.t('sources.approval_status.approved'))
             with(:user_id, user.id) if user.present?
           end
         end

@@ -309,11 +309,11 @@ class User < ApplicationRecord
   end
 
   def get_editable_providers
-    relation = ContentProvider.order(:title)
+    relation = ContentProvider.visible_in_space.order(:title)
     if !TeSS::Config.restrict_content_provider_selection || is_admin? || is_curator?
       relation.all
     else
-      relation.find(content_provider_ids | editable_ids)
+      relation.where(id: content_provider_ids | editable_ids).to_a
     end
   end
 

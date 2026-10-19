@@ -3,4 +3,12 @@ class ContentProviderSerializer < ApplicationSerializer
 
   has_many :events
   has_many :materials
+
+  def events
+    policy_scope(object.events.visible_in_space.in_current_space)
+  end
+
+  def materials
+    policy_scope(object.materials.visible_in_space.in_current_space)
+  end
 end
