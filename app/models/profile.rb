@@ -25,15 +25,6 @@ class Profile < ApplicationRecord
     field_list = %w( full_name )
   end
 
-  def record_apicuron_trainer_activity
-    return unless public? && ApicuronReport.activity_enabled?('register_as_a_trainer')
-
-    timestamp = trainer_registered_at || created_at
-    entity_uri = "#{TeSS::Config.base_url.chomp('/')}#{Rails.application.routes.url_helpers.trainer_path(self)}"
-    ApicuronReport.record_activity(resource: self, participant: user, activity_term: 'register_as_a_trainer',
-                                  timestamp: timestamp, entity_uri: entity_uri, approved: true)
-  end
-
   def full_name
     "#{firstname} #{surname}".strip
   end
@@ -91,13 +82,16 @@ class Profile < ApplicationRecord
     q.order(firstname: :asc, surname: :asc, orcid: :asc)
   end
 
-  private
+  def record_apicuron_trainer_activity
+    return unless public? && ApicuronReport.activity_enabled?('register_as_a_trainer')
 
-  def set_trainer_registration_time
-    return unless public?
-
-    self.trainer_registered_at ||= persisted? && public_in_database ? created_at : Time.current
+    timestamp = trainer_registered_at || created_at
+    entity_uri = "#{TeSS::Config.base_url.chomp('/')}#{Rails.application.routes.url_helpers.trainer_path(self)}"
+    ApicuronReport.record_activity(resource: self, participant: user, activity_term: 'register_as_a_trainer',
+                                  timestamp: timestamp, entity_uri: entity_uri, approved: true)
   end
+
+  private
 
   def check_public
     public ? self.type = 'Trainer' : self.type = 'Profile'
@@ -112,5 +106,11 @@ class Profile < ApplicationRecord
   def reindex_trainer
     return unless TeSS::Config.solr_enabled
     becomes(Trainer).solr_index
+  end
+
+  def set_trainer_registration_time
+    return unless public?
+
+    self.trainer_registered_at ||= persisted? && public_in_database ? created_at : Time.current
   end
 end

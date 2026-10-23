@@ -54,7 +54,7 @@ end
       activity.update!(submitted_at: Time.current)
       get :show, params: { id: @event.id }
       assert_response :success
-      assert_select '.apicuron-submitted', text: /report successfully submitted/
+      assert_select '.apicuron-submitted', text: /Report successfully submitted/
     end
   end
 

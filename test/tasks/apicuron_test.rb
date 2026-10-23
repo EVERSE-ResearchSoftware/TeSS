@@ -23,10 +23,10 @@ class ApicuronTaskTest < ActiveSupport::TestCase
     end
   end
 
-  test 'manual backfill discovers existing eligible records and queues delivery' do
+  test 'manual backfill discovers and records existing eligible resources without queueing delivery' do
     users(:regular_user).profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
     with_apicuron_settings(apicuron: { enabled: true }) do
-      assert_difference('ApicuronReportWorker.jobs.size', 1) { Rake::Task['tess:apicuron_backfill'].invoke }
+      assert_no_difference('ApicuronReportWorker.jobs.size') { Rake::Task['tess:apicuron_backfill'].invoke }
       assert materials(:approved_material).registration_apicuron_report.approved_at
     end
   end

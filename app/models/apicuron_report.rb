@@ -55,11 +55,16 @@ class ApicuronReport < ApplicationRecord
 
     # The participant is part of the activity identity: several people may contribute to one resource.
     entry = resource.apicuron_reports.create_or_find_by!(
-      activity_term: activity_term, participant: participant, occurred_at: timestamp
+      activity_term: activity_term,
+      participant: participant, 
+      occurred_at: timestamp
     ) do |activity|
       activity.report = {
-        activity_term: activity_term, resource_id: configuration.fetch('resource_id'),
-        timestamp: timestamp.utc.iso8601(3), curator_orcid: participant.profile.orcid, entity_uri: entity_uri
+        activity_term: activity_term,
+        resource_id: configuration.fetch('resource_id'),
+        timestamp: timestamp.utc.iso8601(3),
+        curator_orcid: participant.profile.orcid,
+        entity_uri: entity_uri
       }
     end
     entry.with_lock { entry.update!(approved_at: Time.current) if approved && entry.approved_at.nil? }
@@ -69,7 +74,7 @@ class ApicuronReport < ApplicationRecord
   def deliverable?
     self.class.activity_enabled?(activity_term) && resource.present? &&
       !(resource.respond_to?(:space) && resource.space&.is_private?) &&
-      participant&.profile&.orcid_authenticated? && participant.profile.orcid == report['curator_orcid'] &&
+      participant&.profile&.orcid_authenticated? && participant.profile.orcid == report['curator_orcid'] && # must have orcid auth
       (activity_term != 'register_as_a_trainer' || resource.public?)
   end
 

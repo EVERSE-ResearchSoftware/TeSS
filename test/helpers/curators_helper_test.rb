@@ -2,6 +2,8 @@ require 'test_helper'
 
 class CuratorsHelperTest < ActionView::TestCase
   include CuratorsHelper
+  include ApplicationHelper
+  include UsersHelper
 
   setup do
     @original_features = TeSS::Config.feature.deep_dup
@@ -18,7 +20,7 @@ class CuratorsHelperTest < ActionView::TestCase
   end
 
   test 'requested resources show eligibility for activity upon approval' do
-    assert_includes apicuron_report_status(@material), 'activity eligible upon resource approval'
+    assert_includes apicuron_report_status(@material), 'Activity eligible upon resource approval'
   end
 
   test 'private and unverified registrations show ineligibility' do
@@ -32,9 +34,9 @@ class CuratorsHelperTest < ActionView::TestCase
     activity = @material.registration_apicuron_report
     assert_includes apicuron_report_status(@material), 'queued for submission'
     activity.update!(last_error: 'APICURON returned HTTP 503')
-    assert_includes apicuron_report_status(@material), 'submission failed'
+    assert_includes apicuron_report_status(@material), 'Submission failed'
     activity.update!(submitted_at: Time.current, last_error: nil)
-    assert_includes apicuron_report_status(@material), 'report successfully submitted'
+    assert_includes apicuron_report_status(@material), 'Report successfully submitted'
   end
 
   test 'approved historical records indicate that backfill is needed' do

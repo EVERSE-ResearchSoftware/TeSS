@@ -53,7 +53,7 @@ class MaterialsControllerTest < ActionController::TestCase
       activity.update!(submitted_at: Time.current)
       get :show, params: { id: @material.id }
       assert_response :success
-      assert_select '.apicuron-submitted', text: /report successfully submitted/
+      assert_select '.apicuron-submitted', text: /Report successfully submitted/
       sign_in @user
       get :show, params: { id: @material.id }
       assert_select '.apicuron-activity-status', count: 0

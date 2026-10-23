@@ -34,7 +34,8 @@ module ApicuronReportable
   def apicuron_report(activity_term:, participant: user, timestamp: created_at, approved: approved?)
     return unless apicuron_reportable?(participant)
 
-    entity_uri = "#{space ? space.url : TeSS::Config.base_url.chomp('/')}#{Rails.application.routes.url_helpers.polymorphic_path(self)}"
+    # "entity_uri must share the samehost as the resource" – APICURON
+    entity_uri = "#{TeSS::Config.base_url.chomp('/')}#{Rails.application.routes.url_helpers.polymorphic_path(self)}"
     ApicuronReport.record_activity(resource: self, participant: participant, activity_term: activity_term,
                                   timestamp: timestamp, entity_uri: entity_uri, approved: approved)
   end

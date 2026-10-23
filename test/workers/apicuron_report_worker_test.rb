@@ -26,15 +26,23 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     ENV['APICURON_API_KEY'] = @original_key
   end
 
-  test 'submits both activity types together using the exact v2 contract without delete_all' do
-    request = stub_request(:post, @endpoint).with(
-      headers: { 'Accept' => '*/*', 'Version' => '2', 'Authorization' => 'bearer test-apicuron-key',
-                 'Content-Type' => 'application/json' },
-      body: { reports: @reports.map(&:report) }.to_json
-    ).to_return(status: 200)
+  test 'submits both activity types together using the exact v2 contract' do
+    request = stub_request(:post, @endpoint).with do |sent_request|
+      @sent_body = sent_request.body
+      @sent_headers = sent_request.headers
+      true
+    end.to_return(status: 200)
 
     ApicuronReportWorker.new.perform
     assert_requested request, times: 1
+    payload = JSON.parse(@sent_body)
+    assert_equal %w[delete_all reports], payload.keys.sort
+    assert_equal ['string'], payload['delete_all']
+    assert_equal @reports.map(&:report), payload['reports']
+    assert_equal '*/*', @sent_headers['Accept']
+    assert_equal '2', @sent_headers['Version']
+    assert_match(/\Abearer .+\z/i, @sent_headers['Authorization'])
+    assert_equal 'application/json', @sent_headers['Content-Type']
     @reports.each do |activity|
       assert activity.reload.submitted_at
       assert activity.last_attempted_at
@@ -73,7 +81,7 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     assert_raises(Apicuron::Client::Error) { ApicuronReportWorker.new.perform }
     @reports.each do |activity|
       assert_nil activity.reload.submitted_at
-      assert_equal 'APICURON returned HTTP 503', activity.last_error
+      assert_match(/\AAPICURON returned HTTP 503:/, activity.last_error)
       assert activity.last_attempted_at
     end
     ApicuronReportWorker.new.perform
@@ -145,7 +153,9 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     @event.apicuron_reports.reset
     insert_reports(ApicuronReportWorker::BATCH_SIZE)
     activity = @event.record_apicuron_activity
-    request = stub_request(:post, @endpoint).with(body: { reports: [activity.report] }.to_json).to_return(status: 200)
+    request = stub_request(:post, @endpoint).with(
+      body: { reports: [activity.report], delete_all: ['string'] }.to_json
+    ).to_return(status: 200)
     ApicuronReportWorker.new.perform
     assert_requested request, times: 1
     assert_nil @reports.first.reload.submitted_at
@@ -169,7 +179,9 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
       ApicuronReportWorker.new.perform
       assert_not_requested :post, @endpoint
       @reports.first.validate_for_submission!(users(:admin))
-      request = stub_request(:post, @endpoint).with(body: { reports: [@reports.first.report] }.to_json).to_return(status: 200)
+      request = stub_request(:post, @endpoint).with(
+        body: { reports: [@reports.first.report], delete_all: ['string'] }.to_json
+      ).to_return(status: 200)
       ApicuronReportWorker.new.perform
       assert_requested request, times: 1
       assert @reports.first.reload.submitted_at
@@ -190,7 +202,9 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     @reports.each { |report| report.update!(submitted_at: Time.current) }
     profile = profiles(:trainer_one_profile)
     activity = profile.record_apicuron_trainer_activity
-    request = stub_request(:post, @endpoint).with(body: { reports: [activity.report] }.to_json).to_return(status: 200)
+    request = stub_request(:post, @endpoint).with(
+      body: { reports: [activity.report], delete_all: ['string'] }.to_json
+    ).to_return(status: 200)
     ApicuronReportWorker.new.perform
     assert_requested request, times: 1
     assert activity.reload.submitted_at

@@ -28,7 +28,7 @@ class ApicuronReportTest < ActiveSupport::TestCase
         assert activity.approved_at
         assert_nil activity.submitted_at
         assert_equal record.created_at.utc.iso8601(3), activity.report['timestamp']
-        assert_equal 'everse-tess', activity.report['resource_id']
+        assert_equal 'tess', activity.report['resource_id']
         assert_equal @user.profile.orcid, activity.report['curator_orcid']
         assert_equal "#{TeSS::Config.base_url}#{Rails.application.routes.url_helpers.polymorphic_path(record)}",
                      activity.report['entity_uri']
@@ -92,13 +92,13 @@ class ApicuronReportTest < ActiveSupport::TestCase
     assert_no_difference('ApicuronReport.count') { create_resource(Event) }
   end
 
-  test 'private-space registrations are excluded and public-space reports use the space host' do
+  test 'private-space registrations are excluded and public-space reports use the TeSS base URL' do
     Space.current_space = spaces(:private_space)
     assert_no_difference('ApicuronReport.count') { create_resource(Material, space: spaces(:private_space)) }
 
     record = create_resource(Material, space: spaces(:astro))
     activity = record.registration_apicuron_report
-    assert_equal "#{spaces(:astro).url}#{Rails.application.routes.url_helpers.material_path(record)}",
+    assert_equal "#{TeSS::Config.base_url}#{Rails.application.routes.url_helpers.material_path(record)}",
                  activity.report['entity_uri']
   end
 

@@ -31,14 +31,14 @@ en:
       failed: 'Failed'
       all: 'All'
     status:
-      eligible: 'APICURON: activity eligible upon resource approval'
-      ineligible: 'APICURON: activity not eligible for reporting'
-      awaiting_approval: 'APICURON: awaiting resource approval'
-      awaiting_validation: 'APICURON: awaiting site admin validation'
-      queued: 'APICURON: approved, queued for submission'
-      unrecorded: 'APICURON: eligible, awaiting backfill'
-      failed: 'APICURON: submission failed; pending retry'
-      submitted: 'APICURON: report successfully submitted'
+      eligible: 'Activity eligible upon resource approval'
+      ineligible: 'Activity not eligible for reporting'
+      awaiting_approval: 'Awaiting resource approval'
+      awaiting_validation: 'Awaiting site admin validation'
+      queued: 'Approved, queued for submission'
+      unrecorded: 'Eligible, awaiting backfill'
+      failed: 'Submission failed; pending retry'
+      submitted: 'Report successfully submitted'
   features:
     enabled: Features enabled
     about:
