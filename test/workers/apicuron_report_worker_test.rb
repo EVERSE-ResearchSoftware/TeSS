@@ -48,8 +48,41 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
       assert activity.last_attempted_at
       assert_nil activity.last_error
     end
+    assert @user.profile.reload.apicuron_authenticated?
     ApicuronReportWorker.new.perform
     assert_requested request, times: 1
+  end
+
+  test 'an ORCID checksum validation failure marks only the indexed report as awaiting authentication' do
+    profile = @user.profile
+    profile.update_column(:apicuron_authenticated, true)
+    invalid_orcid = @reports.first.report['curator_orcid']
+    stub_request(:post, @endpoint).to_return(
+      status: 400,
+      body: {
+        message: ["reports.0.Failed Orcid Checksum validation on (#{invalid_orcid})"],
+        error: 'Bad Request',
+        statusCode: 400
+      }.to_json
+    )
+
+    assert_raises(Apicuron::Client::Error) { ApicuronReportWorker.new.perform }
+
+    assert @reports.first.reload.awaiting_apicuron_authentication?
+    assert_equal :awaiting_apicuron_authentication, @reports.first.delivery_status
+    refute @reports.last.reload.awaiting_apicuron_authentication?
+    refute profile.reload.apicuron_authenticated?
+  end
+
+  test 'successful delivery clears awaiting authentication and marks the profile authenticated' do
+    @reports.each { |activity| activity.update!(awaiting_apicuron_authentication: true) }
+    @user.profile.update_column(:apicuron_authenticated, false)
+    stub_request(:post, @endpoint).to_return(status: 200)
+
+    ApicuronReportWorker.new.perform
+
+    @reports.each { |activity| refute activity.reload.awaiting_apicuron_authentication? }
+    assert @user.profile.reload.apicuron_authenticated?
   end
 
   test 'reports older registrations and late approvals rather than filtering to today' do
@@ -77,6 +110,7 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
 
   test 'HTTP failures retain the exact reports and persist errors for retry' do
     reports = @reports.map(&:report)
+    @user.profile.update_column(:apicuron_authenticated, true)
     request = stub_request(:post, @endpoint).to_return(status: 503).then.to_return(status: 200)
     assert_raises(Apicuron::Client::Error) { ApicuronReportWorker.new.perform }
     @reports.each do |activity|
@@ -84,6 +118,7 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
       assert_match(/\AAPICURON returned HTTP 503:/, activity.last_error)
       assert activity.last_attempted_at
     end
+    assert @user.profile.reload.apicuron_authenticated?
     ApicuronReportWorker.new.perform
     assert_requested request, times: 2
     assert_equal reports, @reports.map { |activity| activity.reload.report }

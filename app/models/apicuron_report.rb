@@ -10,6 +10,8 @@ class ApicuronReport < ApplicationRecord
                      'register_event' => 'event_under_admin_approval' }.freeze
 
   scope :pending, -> { where(submitted_at: nil).where.not(approved_at: nil) }
+  scope :awaiting_apicuron_authentication,
+        -> { where(awaiting_apicuron_authentication: true, submitted_at: nil) }
   scope :awaiting_validation, -> { pending.where(validated_at: nil) }
 
   def self.configuration
@@ -92,6 +94,7 @@ class ApicuronReport < ApplicationRecord
 
   def delivery_status
     return :submitted if submitted_at
+    return :awaiting_apicuron_authentication if awaiting_apicuron_authentication?
     return :ineligible unless deliverable?
     return :awaiting_approval unless approved_at
     return :awaiting_validation if self.class.admin_validation_required? && validated_at.nil?

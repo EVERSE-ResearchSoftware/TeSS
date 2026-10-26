@@ -39,6 +39,11 @@ en:
       unrecorded: 'Eligible, awaiting backfill'
       failed: 'Submission failed; pending retry'
       submitted: 'Report successfully submitted'
+      awaiting_apicuron_authentication: 'Awaiting APICURON account registration'
+    authentication_notice:
+      one: 'You have %{count} activity waiting to be credited on your ORCID profile. Register with APICURON to have this activity credited.'
+      other: 'You have %{count} activities waiting to be credited on your ORCID profile. Register with APICURON to have these activities credited.'
+    authentication_notice_link: 'Visit APICURON'
   features:
     enabled: Features enabled
     about:

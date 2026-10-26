@@ -93,6 +93,7 @@ class ProfileTest < ActiveSupport::TestCase
     profile = users(:regular_user).profile
     refute profile.orcid.present?
     refute profile.orcid_authenticated
+    refute profile.apicuron_authenticated?
 
     assert_difference('PersonLinkWorker.jobs.size', 1) do
       assert profile.authenticate_orcid('0009-0006-0987-5702')

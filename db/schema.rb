@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_19_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_26_143000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -76,6 +76,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_19_150000) do
   create_table "apicuron_reports", force: :cascade do |t|
     t.string "activity_term", null: false
     t.datetime "approved_at"
+    t.boolean "awaiting_apicuron_authentication", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "last_attempted_at"
     t.text "last_error"
@@ -503,6 +504,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_19_150000) do
 
   create_table "profiles", force: :cascade do |t|
     t.string "activity", default: [], array: true
+    t.boolean "apicuron_authenticated", default: false, null: false
     t.datetime "created_at", null: false
     t.text "description"
     t.text "email"

@@ -23,6 +23,10 @@
       <div class="url-wrap">
         <%= orcid_link(@trainer, class: 'h5', track: true) %>
       </div>
+      <% if current_user == @trainer.user %>
+        <%= render 'apicuron/authentication_notice',
+                   count: apicuron_activities_waiting_for_authentication_count(@trainer.user) %>
+      <% end %>
 
       <!-- BIP!Scholar Profile -->
       <% if TeSS::Config.feature['bip_scholar_infographics']['enabled'] %>

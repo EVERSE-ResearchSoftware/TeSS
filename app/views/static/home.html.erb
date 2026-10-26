@@ -22,6 +22,9 @@
 }
 </script>
 
+<%= render 'apicuron/authentication_notice',
+           count: apicuron_activities_waiting_for_authentication_count %>
+
 <% if current_space.default? %>
   <%= render partial: 'communities/banner' if TeSS::Config.site.dig('home_page', 'communities') %>
 

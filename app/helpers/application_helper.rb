@@ -36,6 +36,13 @@ module ApplicationHelper
     not_approved: { icon: 'fa-ban', message: 'This resource has been rejected by an admin' }
   }.freeze
 
+  def apicuron_activities_waiting_for_authentication_count(user = current_user)
+    profile = user&.profile
+    return 0 unless ApicuronReport.enabled? && profile && !profile.apicuron_authenticated?
+
+    ApicuronReport.awaiting_apicuron_authentication.where(participant_id: user.id).count
+  end
+
   # Countries that have priority in the country selection menu. Using ISO 3166-1 Alpha2 code.
   PRIORITY_COUNTRIES = []
 
