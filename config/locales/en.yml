@@ -9,7 +9,7 @@ en:
       other: '%{count} activities validated for APICURON reporting.'
     dashboard:
       title: 'Curate APICURON activities'
-      description: 'Review TeSS activities and validate their reports for APICURON submission.'
+      description: 'Review %{site_name} activities and validate reports to send to APICURON.'
       status: 'Report status'
       activity: 'Activity term'
       participant: 'Participant'
@@ -24,13 +24,13 @@ en:
       validate_selected: 'Validate selected activities'
       confirm: 'Validate these activities for reporting to APICURON?'
     filters:
+      all: 'All'
       awaiting_validation: 'Awaiting admin validation'
       awaiting_approval: 'Awaiting resource approval'
       awaiting_apicuron_authentication: 'Awaiting APICURON account registration'
       pending: 'Pending submission'
       submitted: 'Submitted'
       failed: 'Failed'
-      all: 'All'
     status:
       eligible: 'Activity eligible upon resource approval'
       ineligible: 'Activity not eligible for reporting'

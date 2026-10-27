@@ -3,7 +3,7 @@ class ApicuronController < ApplicationController
   before_action :require_apicuron
 
   def index
-    @status = params[:status].presence || (ApicuronReport.admin_validation_required? ? 'awaiting_validation' : 'pending')
+    @status = params[:status].presence || (ApicuronReport.admin_validation_required? ? 'all' : 'pending')
     @reports = filtered_reports.includes(:participant, :validated_by, :resource)
                                .order(created_at: :desc).paginate(page: params[:page], per_page: 25)
   end

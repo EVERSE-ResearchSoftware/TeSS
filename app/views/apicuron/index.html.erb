@@ -2,19 +2,31 @@
 <p><%= t('apicuron.dashboard.description') %></p>
 
 <%= form_tag curate_apicuron_path, method: :get, class: 'form-inline' do %>
-  <%= label_tag :status, t('apicuron.dashboard.status') %>
-  <%= select_tag :status, options_for_select(
-        %w[awaiting_validation awaiting_approval awaiting_apicuron_authentication pending submitted failed all].map { |status| [t("apicuron.filters.#{status}"), status] }, @status),
-        class: 'form-control', onchange: 'this.form.submit()' %>
-  <%= label_tag :activity_term, t('apicuron.dashboard.activity') %>
-  <%= select_tag :activity_term, options_for_select(ApicuronReport::IMPLEMENTED_TERMS, params[:activity_term]),
-        include_blank: t('apicuron.filters.all'), class: 'form-control', onchange: 'this.form.submit()' %>
-  <%= label_tag :participant_id, t('apicuron.dashboard.participant') %>
-  <%= select_tag :participant_id, options_from_collection_for_select(User.order(:username), :id, :username, params[:participant_id]),
-        include_blank: t('apicuron.filters.all'), class: 'form-control', onchange: 'this.form.submit()' %>
-  <%= link_to curate_apicuron_path, class: 'btn btn-default btn-sm', title: t('apicuron.dashboard.reset_filters') do %>
-    <i class="fa fa-undo"></i> <%= t('apicuron.dashboard.reset_filters') %>
-  <% end %>
+
+  <h3>Filters</h3>
+  <div class="form-group">
+    <%= link_to curate_apicuron_path, class: 'btn btn-default btn-sm', title: t('apicuron.dashboard.reset_filters') do %>
+      <i class="fa fa-undo"></i> <%= t('apicuron.dashboard.reset_filters') %>
+    <% end %>
+  </div>
+
+  <div class="form-inline">
+    <%= label_tag :status, t('apicuron.dashboard.status') %>
+    <%= select_tag :status, options_for_select(
+          %w[all awaiting_approval awaiting_validation pending submitted awaiting_apicuron_authentication failed].map { |status| [t("apicuron.filters.#{status}"), status] }, @status),
+          class: 'form-control input-sm', onchange: 'this.form.submit()' %>
+  </div>
+
+  <div class="form-inline">
+    <%= label_tag :activity_term, t('apicuron.dashboard.activity') %>
+    <%= select_tag :activity_term, options_for_select(ApicuronReport::IMPLEMENTED_TERMS, params[:activity_term]),
+          include_blank: t('apicuron.filters.all'), class: 'form-control input-sm', onchange: 'this.form.submit()' %>
+  </div>
+
+  <div class="form-inline">
+    <%= label_tag :participant_id, t('apicuron.dashboard.participant') %>
+    <%= select_tag :participant_id, options_from_collection_for_select(User.order(:username), :id, :username, params[:participant_id]),
+          include_blank: t('apicuron.filters.all'), class: 'form-control input-sm', onchange: 'this.form.submit()' %>
 <% end %>
 
 <%= form_tag validate_curate_apicuron_path, method: :post do %>
