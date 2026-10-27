@@ -1,5 +1,7 @@
 <% if count.positive? %>
   <div class="alert alert-info apicuron-authentication-notice" role="status">
     <%= t('apicuron.authentication_notice', count: count) %>
+    <%= link_to t('apicuron.authentication_notice_link'), 'https://apicuron.org/', target: '_blank',
+                                                        rel: 'noopener' %>
   </div>
 <% end %>

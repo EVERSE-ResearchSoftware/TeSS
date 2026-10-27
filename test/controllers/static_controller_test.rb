@@ -23,6 +23,8 @@ class StaticControllerTest < ActionController::TestCase
       assert_response :success
       assert_select '.apicuron-authentication-notice',
                     text: /You have 1 activity waiting to be credited on your ORCID/
+      assert_select '.apicuron-authentication-notice a[href="https://apicuron.org/"]',
+                    text: 'Visit APICURON'
 
       sign_out user
       user.profile.update_column(:apicuron_authenticated, true)

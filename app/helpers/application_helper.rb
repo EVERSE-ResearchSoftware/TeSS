@@ -33,7 +33,9 @@ module ApplicationHelper
     cross: { icon: 'fa-times', message: 'This resource has been disabled' },
     exchanged: { icon: 'fa-exchange', message: 'This resource originated from another TeSS registry' },
     approval_requested: { icon: 'fa-eye', message: 'This resource has been requested an approval' },
-    not_approved: { icon: 'fa-ban', message: 'This resource has been rejected by an admin' }
+    not_approved: { icon: 'fa-ban', message: 'This resource has been rejected by an admin' },
+    apicuron_awaiting: { icon: 'fa-institution', message: 'Activity awaiting to be sent in APICURON' },
+    apicuron_credited: { icon: 'fa-institution', message: 'Activity credited on your APICURON/ORCID profile' }
   }.freeze
 
   def apicuron_activities_waiting_for_authentication_count(user = current_user)
@@ -115,6 +117,27 @@ module ApplicationHelper
     "<span class='fresh-icon pull-right'>#{icon_for(:not_approved, size)}</span>".html_safe
   end
 
+  def apicuron_awaiting_icon(record, size = 'small')
+    return if record.approval_requested?
+    return unless current_user && record.respond_to?(:user_id) && record.user_id == current_user.id
+    return unless ApicuronReport.enabled? && record.respond_to?(:registration_apicuron_report)
+
+    report = record.registration_apicuron_report
+    return unless report && report.submitted_at.nil? && report.deliverable?
+
+    "<span class='fresh-icon pull-right'>#{icon_for(:apicuron_awaiting, size, overlay: :clock)}</span>".html_safe
+  end
+
+  def apicuron_credited_icon(record, size = 'small')
+    return unless current_user && record.respond_to?(:user_id) && record.user_id == current_user.id
+    return unless record.respond_to?(:registration_apicuron_report)
+
+    report = record.registration_apicuron_report
+    return unless report&.submitted_at
+
+    "<span class='fresh-icon pull-right'>#{icon_for(:apicuron_credited, size, overlay: :check)}</span>".html_safe
+  end
+
   def event_status_icon(event, size = nil)
     if event.started?
       "<span class='event-started-icon pull-right'>#{icon_for(:started, size)}</span>".html_safe
@@ -129,13 +152,29 @@ module ApplicationHelper
   end
 
   def icon_for(type, size = nil, options = {})
+    overlay = options.dup.delete(:overlay)
     options[:class] ||= "info-icon#{'-' + size.to_s if size}"
-    "<i class=\"fa #{ICONS[type][:icon]} has-tooltip #{options[:class]}\"
-    aria-hidden=\"true\"
-    data-toggle=\"tooltip\"
-    data-placement=\"auto\"
-    title=\"#{options[:message] || ICONS[type][:message]}\">
-    </i>".html_safe
+    base_icon = content_tag(:i, '', class: "fa #{ICONS[type][:icon]} has-tooltip #{options[:class]}",
+                                   aria: { hidden: true }, data: { toggle: 'tooltip', placement: 'auto' },
+                                   title: options[:message] || ICONS[type][:message])
+    return base_icon unless overlay
+
+    overlay_icon = {
+      'check' => 'fa-check',
+      'fa-check' => 'fa-check',
+      'clock' => 'fa-clock-o',
+      'fa-clock-o' => 'fa-clock-o'
+    }[overlay.to_s]
+    raise ArgumentError, "Unsupported icon overlay: #{overlay}" unless overlay_icon
+
+    content_tag(:span, class: 'icon-overlay-container', style: 'position: relative; display: inline-block;') do
+      safe_join([
+        base_icon,
+        content_tag(:i, '', class: "fa #{overlay_icon}",
+                               style: 'position: absolute; top: -0.2em; right: -0.2em; font-size: 0.65em;',
+                               aria: { hidden: true })
+      ])
+    end
   end
 
   def bootstrap_class_for(flash_type)
