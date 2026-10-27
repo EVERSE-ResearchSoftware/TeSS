@@ -39,9 +39,22 @@ class ApicuronControllerTest < ActionController::TestCase
       assert_response :success
       assert_select "#apicuron_report_#{activity.id} .apicuron-awaiting_validation", count: 1
       assert_select "#apicuron_report_#{waiting.id}", count: 0
+      assert_select 'select#status[onchange="this.form.submit()"]', count: 1
+      assert_select 'select#activity_term[onchange="this.form.submit()"]', count: 1
+      assert_select 'select#participant_id[onchange="this.form.submit()"]', count: 1
+      assert_select 'form[action="/curate/apicuron"] input[type=submit]', count: 0
+      assert_select 'a[title="Reset filters"]', text: /Reset filters/
+      assert_select 'form[action="/curate/apicuron/validate"] .curator-floating-actions input[type=submit]',
+                    value: 'Validate selected activities'
 
       get :index, params: { status: 'awaiting_approval' }
       assert_select "#apicuron_report_#{waiting.id}", count: 1
+
+      waiting.update!(awaiting_apicuron_authentication: true)
+      get :index, params: { status: 'awaiting_apicuron_authentication' }
+      assert_select "#apicuron_report_#{waiting.id} .apicuron-awaiting_apicuron_authentication", count: 1
+      assert_select "#apicuron_report_#{activity.id}", count: 0
+
       get :index, params: { status: 'all', activity_term: 'register_event' }
       assert_select 'tbody tr', count: 0
       get :index, params: { status: 'all', participant_id: users(:another_regular_user).id }

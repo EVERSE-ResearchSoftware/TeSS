@@ -1,6 +1,6 @@
 .curator-floating-actions {
   position: fixed;
-  bottom: 30px;
+  bottom: calc(30px + var(--curator-cookie-banner-offset, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 1050;

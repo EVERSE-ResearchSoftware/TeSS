@@ -4,15 +4,17 @@
 <%= form_tag curate_apicuron_path, method: :get, class: 'form-inline' do %>
   <%= label_tag :status, t('apicuron.dashboard.status') %>
   <%= select_tag :status, options_for_select(
-        %w[awaiting_validation awaiting_approval pending submitted failed all].map { |status| [t("apicuron.filters.#{status}"), status] }, @status),
-        class: 'form-control' %>
+        %w[awaiting_validation awaiting_approval awaiting_apicuron_authentication pending submitted failed all].map { |status| [t("apicuron.filters.#{status}"), status] }, @status),
+        class: 'form-control', onchange: 'this.form.submit()' %>
   <%= label_tag :activity_term, t('apicuron.dashboard.activity') %>
   <%= select_tag :activity_term, options_for_select(ApicuronReport::IMPLEMENTED_TERMS, params[:activity_term]),
-        include_blank: t('apicuron.filters.all'), class: 'form-control' %>
+        include_blank: t('apicuron.filters.all'), class: 'form-control', onchange: 'this.form.submit()' %>
   <%= label_tag :participant_id, t('apicuron.dashboard.participant') %>
   <%= select_tag :participant_id, options_from_collection_for_select(User.order(:username), :id, :username, params[:participant_id]),
-        include_blank: t('apicuron.filters.all'), class: 'form-control' %>
-  <%= submit_tag t('apicuron.dashboard.filter'), class: 'btn btn-default' %>
+        include_blank: t('apicuron.filters.all'), class: 'form-control', onchange: 'this.form.submit()' %>
+  <%= link_to curate_apicuron_path, class: 'btn btn-default btn-sm', title: t('apicuron.dashboard.reset_filters') do %>
+    <i class="fa fa-undo"></i> <%= t('apicuron.dashboard.reset_filters') %>
+  <% end %>
 <% end %>
 
 <%= form_tag validate_curate_apicuron_path, method: :post do %>
@@ -67,7 +69,11 @@
       <% end %>
     </tbody>
   </table>
-  <%= submit_tag t('apicuron.dashboard.validate_selected'), class: 'btn btn-success',
-        data: { confirm: t('apicuron.dashboard.confirm') } %>
+  <% if @reports.any? %>
+    <div class="curator-floating-actions">
+      <%= submit_tag t('apicuron.dashboard.validate_selected'), class: 'btn btn-success',
+            data: { confirm: t('apicuron.dashboard.confirm') } %>
+    </div>
+  <% end %>
 <% end %>
 <%= will_paginate @reports %>

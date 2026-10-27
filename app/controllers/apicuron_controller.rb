@@ -37,6 +37,7 @@ class ApicuronController < ApplicationController
     scope = case @status
             when 'awaiting_validation' then ApicuronReport.awaiting_validation
             when 'awaiting_approval' then ApicuronReport.where(approved_at: nil, submitted_at: nil)
+            when 'awaiting_apicuron_authentication' then ApicuronReport.awaiting_apicuron_authentication
             when 'pending' then ApicuronReport.ready
             when 'submitted' then ApicuronReport.where.not(submitted_at: nil)
             when 'failed' then ApicuronReport.pending.where.not(last_error: nil)
