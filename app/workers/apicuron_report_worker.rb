@@ -4,66 +4,104 @@ class ApicuronReportWorker
   sidekiq_options retry: 5
 
   BATCH_SIZE = 100
-  DELIVERY_ERRORS = [Apicuron::Client::Error, Timeout::Error, SocketError, EOFError,
-                     IOError, SystemCallError, OpenSSL::SSL::SSLError].freeze
+  # The endpoint cannot be reached or answered unusably, so further requests in this run are pointless.
+  UNREACHABLE_ERRORS = [Timeout::Error, SocketError, EOFError, IOError, SystemCallError,
+                        OpenSSL::SSL::SSLError].freeze
 
   def perform
     return unless ApicuronReport.enabled?
 
+    @errors = []
+    @stop = false
+    @rejected_ids = []
+    submit_in_batches(ApicuronReport.ready.where(awaiting_apicuron_authentication: false)) do |reports|
+      deliver(reports)
+    end
+    # Participants not registered in APICURON yet are retried per ORCID, so they never hold back the others.
+    awaiting = ApicuronReport.ready.where(awaiting_apicuron_authentication: true).where.not(id: @rejected_ids)
+    submit_in_batches(awaiting) do |reports|
+      reports.group_by { |activity| activity.report.fetch('curator_orcid') }.each_value do |group|
+        deliver(group)
+        break if @stop
+      end
+    end
+    raise @errors.first if @errors.any?
+  end
+
+  private
+
+  def submit_in_batches(scope)
     after_id = 0
-    loop do
-      last_id, error = submit_batch(after_id)
-      raise error if error
+    until @stop
+      last_id = submit_batch(scope, after_id) { |reports| yield reports }
       break unless last_id
 
       after_id = last_id
     end
   end
 
-  private
-
-  def submit_batch(after_id)
-    error = nil
+  def submit_batch(scope, after_id)
     last_id = nil
     ApicuronReport.transaction do
       # Keep rows locked through submission so overlapping schedules cannot send the same activity.
-      reports = ApicuronReport.ready.where('id > ?', after_id).order(:id)
-                             .lock('FOR UPDATE SKIP LOCKED').limit(BATCH_SIZE).to_a
+      reports = scope.where('id > ?', after_id).order(:id)
+                     .lock('FOR UPDATE SKIP LOCKED').limit(BATCH_SIZE).to_a
       last_id = reports.last&.id
       reports = reports.select(&:deliverable?)
-      if reports.any?
-        attempted_at = Time.current
-        delivery_groups = if ApicuronReport.configuration['submit_per_user'] == true
-                            reports.group_by { |activity| activity.report.fetch('curator_orcid') }.values
-                          else
-                            [reports]
-                          end
-        delivery_groups.each do |delivery_reports|
-          begin
-            Apicuron::Client.new.submit(delivery_reports.map(&:report))
-            delivery_reports.each do |activity|
-              activity.update!(submitted_at: Time.current, last_attempted_at: attempted_at, last_error: nil,
-                               awaiting_apicuron_authentication: false)
-            end
-            delivery_reports.filter_map(&:participant).uniq.each do |participant|
-              participant.profile.update_column(:apicuron_authenticated, true)
-            end
-          rescue *DELIVERY_ERRORS => e
-            error = e
-            failed_indices = e.is_a?(Apicuron::Client::Error) ? e.orcid_failure_indices : []
-            delivery_reports.each_with_index do |activity, index|
-              attributes = { last_attempted_at: attempted_at, last_error: e.message }
-              attributes[:awaiting_apicuron_authentication] = true if failed_indices.include?(index)
-              activity.update!(attributes)
-            end
-            failed_participants = failed_indices.filter_map { |index| delivery_reports[index]&.participant }.uniq
-            failed_participants.each { |participant| participant.profile.update_column(:apicuron_authenticated, false) }
-            Rails.logger.error("APICURON batch failed for activity IDs #{delivery_reports.map(&:id).join(',')}: #{e.message}")
-            break
-          end
+      yield reports if reports.any?
+    end
+    last_id
+  end
+
+  # Sends the reports in one request. APICURON rejects a whole request when one ORCID is not registered, so the
+  # reports it identifies are set aside and the rest are sent again.
+  def deliver(reports)
+    while reports.any?
+      begin
+        Apicuron::Client.new.submit(reports.map(&:report))
+        mark_submitted(reports)
+        return
+      rescue Apicuron::Client::Error => e
+        rejected = e.orcid_failure_indices.filter_map { |index| reports[index] }
+        if rejected.empty?
+          record_failure(reports, e)
+          @errors << e
+          return
         end
+        mark_awaiting_authentication(rejected, e)
+        @rejected_ids.concat(rejected.map(&:id))
+        reports -= rejected
+      rescue *UNREACHABLE_ERRORS => e
+        record_failure(reports, e)
+        @errors << e
+        @stop = true
+        return
       end
     end
-    [last_id, error]
+  end
+
+  def mark_submitted(reports)
+    now = Time.current
+    ApicuronReport.where(id: reports.map(&:id)).update_all(
+      submitted_at: now, last_attempted_at: now, last_error: nil, awaiting_apicuron_authentication: false,
+      updated_at: now
+    )
+    Profile.where(user_id: reports.filter_map(&:participant_id).uniq).update_all(apicuron_authenticated: true)
+  end
+
+  def mark_awaiting_authentication(reports, error)
+    now = Time.current
+    ApicuronReport.where(id: reports.map(&:id)).update_all(
+      last_attempted_at: now, last_error: error.message, awaiting_apicuron_authentication: true, updated_at: now
+    )
+    Profile.where(user_id: reports.filter_map(&:participant_id).uniq).update_all(apicuron_authenticated: false)
+  end
+
+  def record_failure(reports, error)
+    now = Time.current
+    ApicuronReport.where(id: reports.map(&:id)).update_all(
+      last_attempted_at: now, last_error: error.message, updated_at: now
+    )
+    Rails.logger.error("APICURON delivery failed for activity IDs #{reports.map(&:id).join(',')}: #{error.message}")
   end
 end

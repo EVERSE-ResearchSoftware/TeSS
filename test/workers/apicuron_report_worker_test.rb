@@ -4,7 +4,6 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
   setup do
     @original_features = TeSS::Config.feature.deep_dup
     TeSS::Config.feature['apicuron']['enabled'] = true
-    TeSS::Config.feature['apicuron']['submit_per_user'] = false
     TeSS::Config.feature['apicuron']['admin_must_validate_before_sending_report'] = false
     TeSS::Config.feature['material_under_admin_approval'] = true
     TeSS::Config.feature['event_under_admin_approval'] = true
@@ -54,53 +53,31 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     assert_requested request, times: 1
   end
 
-  test 'submits reports in separate requests per ORCID when enabled' do
-    second_user = users(:another_regular_user)
-    second_orcid = '0000-0001-5109-3700'
-    second_user.profile.update_columns(orcid: second_orcid, orcid_authenticated: true)
-    source_report = @reports.last
-    timestamp = Time.current
-    second_report = @event.apicuron_reports.create!(
-      participant: second_user, activity_term: 'register_event', occurred_at: timestamp, approved_at: Time.current,
-      report: source_report.report.merge('curator_orcid' => second_orcid, 'timestamp' => timestamp.utc.iso8601(3))
-    )
-    request_bodies = []
-    request = stub_request(:post, @endpoint).to_return do |sent_request|
-      request_bodies << JSON.parse(sent_request.body)
-      { status: 200 }
-    end
-
-    with_apicuron_settings(apicuron: { submit_per_user: true }) { ApicuronReportWorker.new.perform }
-
-    assert_requested request, times: 2
-    assert_equal [
-      [@user.profile.orcid, @user.profile.orcid],
-      [second_orcid]
-    ], request_bodies.map { |body| body['reports'].map { |report| report['curator_orcid'] } }
-    assert_equal [@reports.first, @reports.last].map(&:report), request_bodies.first['reports']
-    assert_equal [second_report.report], request_bodies.last['reports']
-    (@reports + [second_report]).each { |activity| assert activity.reload.submitted_at }
-  end
-
-  test 'an ORCID checksum validation failure marks only the indexed report as awaiting authentication' do
+  test 'an ORCID checksum validation failure sets the indexed report aside and sends the rest again' do
     profile = @user.profile
     profile.update_column(:apicuron_authenticated, true)
     invalid_orcid = @reports.first.report['curator_orcid']
-    stub_request(:post, @endpoint).to_return(
-      status: 400,
-      body: {
-        message: ["reports.0.Failed Orcid Checksum validation on (#{invalid_orcid})"],
-        error: 'Bad Request',
-        statusCode: 400
-      }.to_json
-    )
+    sent_report_counts = []
+    stub_request(:post, @endpoint).to_return do |sent_request|
+      sent_report_counts << JSON.parse(sent_request.body)['reports'].size
+      if sent_report_counts.size == 1
+        { status: 400,
+          body: { message: ["reports.0.Failed Orcid Checksum validation on (#{invalid_orcid})"],
+                  error: 'Bad Request', statusCode: 400 }.to_json }
+      else
+        { status: 200 }
+      end
+    end
 
-    assert_raises(Apicuron::Client::Error) { ApicuronReportWorker.new.perform }
+    ApicuronReportWorker.new.perform
 
+    assert_equal [2, 1], sent_report_counts
     assert @reports.first.reload.awaiting_apicuron_authentication?
+    assert_nil @reports.first.submitted_at
     assert_equal :awaiting_apicuron_authentication, @reports.first.delivery_status
-    refute @reports.last.reload.awaiting_apicuron_authentication?
-    refute profile.reload.apicuron_authenticated?
+    assert @reports.last.reload.submitted_at
+    refute @reports.last.awaiting_apicuron_authentication?
+    assert profile.reload.apicuron_authenticated?
   end
 
   test 'successful delivery clears awaiting authentication and marks the profile authenticated' do

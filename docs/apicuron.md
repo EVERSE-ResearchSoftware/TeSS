@@ -123,10 +123,18 @@ is preserved on subsequent profile saves so reconciliation does not duplicate it
 Activity identity includes resource, activity term, participant and occurrence
 timestamp, allowing future activities with multiple participants. A unique database
 index prevents duplicate local reports. Row locks prevent overlapping workers from
-sending the same report concurrently. Success marks the batch submitted; failures
-persist an error and leave reports pending for five Sidekiq retries and subsequent
-daily runs. Error messages are visible to site admins; API keys and payloads are not
-logged. A permanently invalid batch requires operator intervention.
+sending the same report concurrently. Success marks the batch submitted. When
+APICURON rejects a request because some participants' ORCIDs are not registered
+(HTTP 400, `reports.N.Failed Orcid Checksum validation`), only those reports are set
+aside as awaiting APICURON registration and the rest of the batch is sent again, so
+one unregistered participant never holds back the others. Reports awaiting
+registration are retried once per ORCID on each run and are released as soon as the
+participant registers. Any other failure persists an error on the affected batch,
+leaves its reports pending and does not stop other batches, except that an
+unreachable endpoint (timeouts, connection errors) ends the run. Errors are raised
+at the end of the run for five Sidekiq retries and the next daily run. Error messages
+are visible to site admins; API keys and payloads are not logged. A permanently
+invalid batch requires operator intervention.
 
 **Delivery is at least once, not guaranteed exactly once.** If APICURON accepts a
 request but the response is lost, or the worker stops before committing its
