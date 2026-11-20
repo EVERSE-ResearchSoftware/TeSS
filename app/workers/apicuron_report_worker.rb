@@ -4,9 +4,10 @@ class ApicuronReportWorker
   sidekiq_options retry: 5
 
   BATCH_SIZE = 100
+  LOCK_KEY = Zlib.crc32('apicuron_report_worker')
   # The endpoint cannot be reached or answered unusably, so further requests in this run are pointless.
-  UNREACHABLE_ERRORS = [Timeout::Error, SocketError, EOFError, IOError, SystemCallError,
-                        OpenSSL::SSL::SSLError].freeze
+  UNREACHABLE_ERRORS = [Timeout::Error, SocketError, EOFError, IOError, SystemCallError, OpenSSL::SSL::SSLError,
+                        Net::ProtocolError, Net::HTTPBadResponse].freeze
 
   def perform
     return unless ApicuronReport.enabled?
@@ -14,6 +15,13 @@ class ApicuronReportWorker
     @errors = []
     @stop = false
     @rejected_ids = []
+    with_advisory_lock { submit_reports }
+    raise @errors.first if @errors.any?
+  end
+
+  private
+
+  def submit_reports
     submit_in_batches(ApicuronReport.ready.where(awaiting_apicuron_authentication: false)) do |reports|
       deliver(reports)
     end
@@ -25,32 +33,35 @@ class ApicuronReportWorker
         break if @stop
       end
     end
-    raise @errors.first if @errors.any?
   end
 
-  private
+  # Only one run may send at a time, so overlapping schedules cannot send the same activity. Unlike row locks,
+  # this holds no database transaction open during the HTTP requests; each outcome is saved straight away.
+  def with_advisory_lock
+    ApicuronReport.connection_pool.with_connection do |connection|
+      unless connection.select_value("SELECT pg_try_advisory_lock(#{LOCK_KEY})")
+        Rails.logger.info('APICURON delivery skipped: another run is in progress')
+        return
+      end
+
+      begin
+        yield
+      ensure
+        connection.execute("SELECT pg_advisory_unlock(#{LOCK_KEY})")
+      end
+    end
+  end
 
   def submit_in_batches(scope)
     after_id = 0
     until @stop
-      last_id = submit_batch(scope, after_id) { |reports| yield reports }
-      break unless last_id
+      reports = scope.where('id > ?', after_id).order(:id).limit(BATCH_SIZE).to_a
+      break if reports.empty?
 
-      after_id = last_id
+      after_id = reports.last.id
+      deliverable = reports.select(&:deliverable?)
+      yield deliverable if deliverable.any?
     end
-  end
-
-  def submit_batch(scope, after_id)
-    last_id = nil
-    ApicuronReport.transaction do
-      # Keep rows locked through submission so overlapping schedules cannot send the same activity.
-      reports = scope.where('id > ?', after_id).order(:id)
-                     .lock('FOR UPDATE SKIP LOCKED').limit(BATCH_SIZE).to_a
-      last_id = reports.last&.id
-      reports = reports.select(&:deliverable?)
-      yield reports if reports.any?
-    end
-    last_id
   end
 
   # Sends the reports in one request. APICURON rejects a whole request when one ORCID is not registered, so the

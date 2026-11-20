@@ -122,8 +122,10 @@ is preserved on subsequent profile saves so reconciliation does not duplicate it
 
 Activity identity includes resource, activity term, participant and occurrence
 timestamp, allowing future activities with multiple participants. A unique database
-index prevents duplicate local reports. Row locks prevent overlapping workers from
-sending the same report concurrently. Success marks the batch submitted. When
+index prevents duplicate local reports. A database advisory lock lets only one worker
+run send at a time, so overlapping schedules cannot send the same report
+concurrently; no transaction or row lock is held during the HTTP requests, and each
+outcome is saved as soon as its request finishes. Success marks the batch submitted. When
 APICURON rejects a request because some participants' ORCIDs are not registered
 (HTTP 400, `reports.N.Failed Orcid Checksum validation`), only those reports are set
 aside as awaiting APICURON registration and the rest of the batch is sent again, so

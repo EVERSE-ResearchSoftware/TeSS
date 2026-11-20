@@ -40,6 +40,8 @@ module Apicuron
       return [] unless response.code == '400'
 
       payload = JSON.parse(response.body)
+      return [] unless payload.is_a?(Hash)
+
       Array(payload['message']).filter_map do |message|
         match = message.match(/reports\.(\d+)\.Failed Orcid Checksum validation on \([^)]+\)/i) if message.is_a?(String)
         match[1].to_i if match && match[1].to_i < reports.length
