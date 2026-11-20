@@ -3,7 +3,7 @@ module ApicuronReportable
 
   included do
     has_many :apicuron_reports, as: :resource, inverse_of: :resource
-    after_save :record_apicuron_activity
+    after_save { ApicuronReport.safely(self) { record_apicuron_activity } }
   end
 
   def registration_activity_term

@@ -7,7 +7,7 @@ class Profile < ApplicationRecord
   belongs_to :user, inverse_of: :profile
   has_many :apicuron_reports, as: :resource, inverse_of: :resource
   before_save :set_trainer_registration_time
-  after_save :record_apicuron_trainer_activity
+  after_save { ApicuronReport.safely(self) { record_apicuron_trainer_activity } }
 
   validates :firstname, :surname, :description, presence: true, if: :public?
   validates :website, url: true, http_url: { allow_inaccessible: true }, allow_blank: true

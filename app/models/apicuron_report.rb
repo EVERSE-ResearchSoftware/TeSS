@@ -18,6 +18,15 @@ class ApicuronReport < ApplicationRecord
     TeSS::Config.feature.fetch('apicuron')
   end
 
+  # Runs APICURON bookkeeping for a record without ever failing the save that triggered it. The savepoint keeps a
+  # database error from aborting the surrounding transaction.
+  def self.safely(record)
+    transaction(requires_new: true) { yield }
+  rescue StandardError => e
+    Rails.logger.error("APICURON activity not recorded for #{record.class.name} #{record.id}: #{e.class}: #{e.message}")
+    nil
+  end
+
   def self.enabled?
     configuration['enabled'] == true
   end
