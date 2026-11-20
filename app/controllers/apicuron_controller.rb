@@ -4,6 +4,7 @@ class ApicuronController < ApplicationController
 
   def index
     @status = params[:status].presence || (ApicuronReport.admin_validation_required? ? 'all' : 'pending')
+    @participants = User.where(id: ApicuronReport.select(:participant_id)).order(:username)
     @reports = filtered_reports.includes(:participant, :validated_by, :resource)
                                .order(created_at: :desc).paginate(page: params[:page], per_page: 25)
   end
@@ -11,19 +12,26 @@ class ApicuronController < ApplicationController
   def validate_activities
     ids = params[:report_ids]
     unless ids.is_a?(Array) && ids.any?
-      redirect_to curate_apicuron_path, alert: t('apicuron.select_activities')
+      redirect_to curate_apicuron_path(filter_params), alert: t('apicuron.select_activities')
       return
     end
 
     ApicuronReport.transaction do
       ids.uniq.each { |id| ApicuronReport.find(id).validate_for_submission!(current_user) }
     end
-    redirect_to curate_apicuron_path, notice: t('apicuron.validated', count: ids.uniq.size)
+    redirect_to curate_apicuron_path(filter_params), notice: t('apicuron.validated', count: ids.uniq.size)
   rescue ActiveRecord::RecordInvalid => e
-    redirect_to curate_apicuron_path, alert: e.record.errors.full_messages.to_sentence
+    redirect_to curate_apicuron_path(filter_params), alert: e.record.errors.full_messages.to_sentence
+  rescue ActiveRecord::RecordNotFound
+    redirect_to curate_apicuron_path(filter_params), alert: t('apicuron.not_validatable')
   end
 
   private
+
+  # Dashboard filters carried through the validation form so the admin returns to the same view.
+  def filter_params
+    params.permit(:status, :activity_term, :participant_id, :page).to_h.compact_blank
+  end
 
   def require_site_admin
     handle_error(:forbidden, t('apicuron.admin_only')) unless current_user&.is_admin?

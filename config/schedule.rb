@@ -31,16 +31,11 @@ else
   end
 end
 
-# Submit APICURON reports
+# Discover missing APICURON activities, then submit reports. Both tasks share one job so the backfill always finishes
+# before delivery is queued, and its activities are sent in the same run.
 every schedules.dig('apicuron', 'every')&.to_sym || :day,
       at: schedules.dig('apicuron', 'at') || '2am' do
-  rake 'tess:apicuron_report'
-end
-
-# Run APICURON backfill
-every schedules.dig('apicuron', 'every')&.to_sym || :day,
-      at: schedules.dig('apicuron', 'at') || '2am' do
-  rake 'tess:apicuron_backfill'
+  rake 'tess:apicuron_backfill tess:apicuron_report'
 end
 
 # Process ingestions

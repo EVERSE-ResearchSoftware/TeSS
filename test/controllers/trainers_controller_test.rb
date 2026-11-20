@@ -30,7 +30,7 @@ class TrainersControllerTest < ActionController::TestCase
       get :show, params: { id: @trainer }
       assert_response :success
       assert_select '#content .url-wrap + .apicuron-authentication-notice',
-                    text: /You have 1 activity waiting to be credited on your ORCID/
+                    text: /You have 1 activity on .+ waiting to be credited on your ORCID/
 
       sign_out @user
       get :show, params: { id: @trainer }

@@ -88,8 +88,9 @@ module CuratorsHelper
              else
                :ineligible
              end
-    image_tag('apicuron.png', height: 12) + ':  ' +
-    content_tag(:span, t("apicuron.status.#{status}"), class: "apicuron-report-status apicuron-#{status}") + ' and shown in ' +
-    orcid_link(resource.user.profile)
+    profile = resource.user&.profile
+    status_span = content_tag(:span, t("apicuron.status.#{status}"), class: "apicuron-report-status apicuron-#{status}")
+    image_tag('apicuron.png', height: 12, alt: 'APICURON') + ':  ' +
+      (profile ? t('apicuron.status_line_html', status: status_span, orcid: orcid_link(profile)) : status_span)
   end
 end

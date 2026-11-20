@@ -6,9 +6,9 @@ namespace :tess do
 
   desc 'Discover missing APICURON registration reports and mark them as awaiting'
   # Cases:
-  #   - Users might login with ORCID after their resources got approved (users MUST 
+  #   - Users might login with ORCID after their resources got approved (users MUST
   #     be ORCID authenticated AND have their resource validated)
-  #   - 
+  #   - Resources approved before the APICURON integration was enabled have no report yet
   task apicuron_backfill: :environment do
     ApicuronReport.backfill! if ApicuronReport.enabled?
   end

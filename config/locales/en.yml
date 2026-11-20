@@ -9,6 +9,7 @@ en:
       other: '%{count} activities validated for APICURON reporting.'
     dashboard:
       title: 'Curate APICURON activities'
+      filters: 'Filters'
       description: 'Review %{site_name} activities and validate reports to send to APICURON.'
       status: 'Report status'
       activity: 'Activity term'
@@ -42,9 +43,10 @@ en:
       submitted: 'Report successfully submitted'
       awaiting_apicuron_authentication: 'Awaiting APICURON account registration'
     authentication_notice:
-      one: 'You have %{count} activity waiting to be credited on your ORCID profile. Register with APICURON to have this activity credited.'
-      other: 'You have %{count} activities waiting to be credited on your ORCID profile. Register with APICURON to have these activities credited.'
+      one: 'You have %{count} activity on %{site_name} waiting to be credited on your ORCID profile. Register with APICURON to have this activity credited.'
+      other: 'You have %{count} activities on %{site_name} waiting to be credited on your ORCID profile. Register with APICURON to have these activities credited.'
     authentication_notice_link: 'Visit APICURON'
+    status_line_html: '%{status} and shown in %{orcid}'
   features:
     enabled: Features enabled
     about:

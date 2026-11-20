@@ -3,7 +3,7 @@
 
 <%= form_tag curate_apicuron_path, method: :get, class: 'form-inline' do %>
 
-  <h3>Filters</h3>
+  <h3><%= t('apicuron.dashboard.filters') %></h3>
   <div class="form-group">
     <%= link_to curate_apicuron_path, class: 'btn btn-default btn-sm', title: t('apicuron.dashboard.reset_filters') do %>
       <i class="fa fa-undo"></i> <%= t('apicuron.dashboard.reset_filters') %>
@@ -25,11 +25,16 @@
 
   <div class="form-inline">
     <%= label_tag :participant_id, t('apicuron.dashboard.participant') %>
-    <%= select_tag :participant_id, options_from_collection_for_select(User.order(:username), :id, :username, params[:participant_id]),
+    <%= select_tag :participant_id, options_from_collection_for_select(@participants, :id, :username, params[:participant_id]),
           include_blank: t('apicuron.filters.all'), class: 'form-control input-sm', onchange: 'this.form.submit()' %>
+  </div>
 <% end %>
 
 <%= form_tag validate_curate_apicuron_path, method: :post do %>
+  <% { status: @status, activity_term: params[:activity_term], participant_id: params[:participant_id],
+       page: params[:page] }.compact_blank.each do |name, value| %>
+    <%= hidden_field_tag name, value, id: nil %>
+  <% end %>
   <table class="table table-striped">
     <thead>
       <tr>

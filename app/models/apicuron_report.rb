@@ -67,7 +67,7 @@ class ApicuronReport < ApplicationRecord
     # The participant is part of the activity identity: several people may contribute to one resource.
     entry = resource.apicuron_reports.create_or_find_by!(
       activity_term: activity_term,
-      participant: participant, 
+      participant: participant,
       occurred_at: timestamp
     ) do |activity|
       activity.report = {

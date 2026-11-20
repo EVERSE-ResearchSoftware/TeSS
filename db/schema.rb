@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_26_143000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_19_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -91,7 +91,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_26_143000) do
     t.bigint "validated_by_id"
     t.index ["participant_id"], name: "index_apicuron_reports_on_participant_id"
     t.index ["resource_type", "resource_id", "activity_term", "participant_id", "occurred_at"], name: "index_apicuron_reports_on_activity", unique: true
-    t.index ["resource_type", "resource_id"], name: "index_apicuron_credits_on_resource"
+    t.index ["resource_type", "resource_id"], name: "index_apicuron_reports_on_resource"
     t.index ["submitted_at"], name: "index_apicuron_reports_on_submitted_at"
     t.index ["validated_by_id"], name: "index_apicuron_reports_on_validated_by_id"
   end

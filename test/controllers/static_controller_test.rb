@@ -22,7 +22,7 @@ class StaticControllerTest < ActionController::TestCase
       get :home
       assert_response :success
       assert_select '.apicuron-authentication-notice',
-                    text: /You have 1 activity waiting to be credited on your ORCID/
+                    text: /You have 1 activity on .+ waiting to be credited on your ORCID/
       assert_select '.apicuron-authentication-notice a[href="https://apicuron.org/"]',
                     text: 'Visit APICURON'
 

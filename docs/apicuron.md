@@ -108,8 +108,10 @@ objects under `reports`, with v2 and bearer-authorization headers. No `delete_al
 is sent. All ready reports are considered, not only today's registrations, so late
 approvals, admin validations and previous failures are not lost.
 
-The separate manual `tess:apicuron_backfill` task discovers missing activities for
-approved materials/events and currently public trainers, then queues submission.
+The `tess:apicuron_backfill` task discovers missing activities for
+approved materials/events and currently public trainers. It does not queue
+submission itself: the scheduled job runs it right before `tess:apicuron_report`,
+so newly discovered activities are sent in the same run. It can also be run manually.
 It respects term switches and admin validation. Repeated runs are idempotent.
 It also discovers earlier registrations after ORCID authentication.
 

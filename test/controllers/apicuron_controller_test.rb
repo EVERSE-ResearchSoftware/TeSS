@@ -42,7 +42,8 @@ class ApicuronControllerTest < ActionController::TestCase
       assert_select 'select#status[onchange="this.form.submit()"]', count: 1
       assert_select 'select#activity_term[onchange="this.form.submit()"]', count: 1
       assert_select 'select#participant_id[onchange="this.form.submit()"]', count: 1
-      assert_select 'form[action="/curate/apicuron"] input[type=submit]', count: 1
+      assert_select 'form[action="/curate/apicuron"] input[type=submit]', count: 0
+      assert_select 'form[action="/curate/apicuron"] form', count: 0
       assert_select 'a[title="Reset filters"]', text: /Reset filters/
       assert_select 'form[action="/curate/apicuron/validate"] .curator-floating-actions input[type=submit]',
                     value: 'Validate selected activities'
@@ -108,6 +109,16 @@ class ApicuronControllerTest < ActionController::TestCase
       activity.update!(submitted_at: Time.current)
       post :validate_activities, params: { report_ids: [activity.id] }
       assert flash[:alert].present?
+    end
+  end
+
+  test 'validation keeps the dashboard filters and tolerates stale activity ids' do
+    with_apicuron_settings(apicuron: { enabled: true }) do
+      activity = materials(:approved_material).record_apicuron_activity
+      post :validate_activities, params: { report_ids: [activity.id, 0], status: 'pending', participant_id: '' }
+      assert_redirected_to curate_apicuron_path(status: 'pending')
+      assert flash[:alert].present?
+      assert_nil activity.reload.validated_at
     end
   end
 

@@ -256,7 +256,6 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
   def insert_reports(count)
     attributes = @reports.first.attributes.except('id')
     ApicuronReport.insert_all!(Array.new(count) do |index|
-      activity = "test_activity_#{index}"
       timestamp = attributes['occurred_at'] + (index + 1).seconds
       attributes.merge('occurred_at' => timestamp,
                        'report' => attributes['report'].merge('timestamp' => timestamp.utc.iso8601(3)))
