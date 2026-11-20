@@ -37,6 +37,12 @@ every schedules.dig('apicuron', 'every')&.to_sym || :day,
   rake 'tess:apicuron_report'
 end
 
+# Run APICURON backfill
+every schedules.dig('apicuron', 'every')&.to_sym || :day,
+      at: schedules.dig('apicuron', 'at') || '2am' do
+  rake 'tess:apicuron_backfill'
+end
+
 # Process ingestions
 if !schedules['ingestions'].nil?
   every :"#{schedules['ingestions']['every']}", at: "#{schedules['ingestions']['at']}" do

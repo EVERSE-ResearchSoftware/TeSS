@@ -33,26 +33,34 @@ class ApicuronReportWorker
       reports = reports.select(&:deliverable?)
       if reports.any?
         attempted_at = Time.current
-        begin
-          Apicuron::Client.new.submit(reports.map(&:report))
-          reports.each do |activity|
-            activity.update!(submitted_at: Time.current, last_attempted_at: attempted_at, last_error: nil,
-                             awaiting_apicuron_authentication: false)
+        delivery_groups = if ApicuronReport.configuration['submit_per_user'] == true
+                            reports.group_by { |activity| activity.report.fetch('curator_orcid') }.values
+                          else
+                            [reports]
+                          end
+        delivery_groups.each do |delivery_reports|
+          begin
+            Apicuron::Client.new.submit(delivery_reports.map(&:report))
+            delivery_reports.each do |activity|
+              activity.update!(submitted_at: Time.current, last_attempted_at: attempted_at, last_error: nil,
+                               awaiting_apicuron_authentication: false)
+            end
+            delivery_reports.filter_map(&:participant).uniq.each do |participant|
+              participant.profile.update_column(:apicuron_authenticated, true)
+            end
+          rescue *DELIVERY_ERRORS => e
+            error = e
+            failed_indices = e.is_a?(Apicuron::Client::Error) ? e.orcid_failure_indices : []
+            delivery_reports.each_with_index do |activity, index|
+              attributes = { last_attempted_at: attempted_at, last_error: e.message }
+              attributes[:awaiting_apicuron_authentication] = true if failed_indices.include?(index)
+              activity.update!(attributes)
+            end
+            failed_participants = failed_indices.filter_map { |index| delivery_reports[index]&.participant }.uniq
+            failed_participants.each { |participant| participant.profile.update_column(:apicuron_authenticated, false) }
+            Rails.logger.error("APICURON batch failed for activity IDs #{delivery_reports.map(&:id).join(',')}: #{e.message}")
+            break
           end
-          reports.filter_map(&:participant).uniq.each do |participant|
-            participant.profile.update_column(:apicuron_authenticated, true)
-          end
-        rescue *DELIVERY_ERRORS => e
-          error = e
-          failed_indices = e.is_a?(Apicuron::Client::Error) ? e.orcid_failure_indices : []
-          reports.each_with_index do |activity, index|
-            attributes = { last_attempted_at: attempted_at, last_error: e.message }
-            attributes[:awaiting_apicuron_authentication] = true if failed_indices.include?(index)
-            activity.update!(attributes)
-          end
-          failed_participants = failed_indices.filter_map { |index| reports[index]&.participant }.uniq
-          failed_participants.each { |participant| participant.profile.update_column(:apicuron_authenticated, false) }
-          Rails.logger.error("APICURON batch failed for activity IDs #{reports.map(&:id).join(',')}: #{e.message}")
         end
       end
     end

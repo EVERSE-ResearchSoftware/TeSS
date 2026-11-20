@@ -175,6 +175,7 @@ default: &default
       enabled: false
       endpoint: https://apicuron.org/api/reports # APICURON endpoint (can be dev.apicuron)
       resource_id: tess # resource id in APICURON
+      submit_per_user: true # submit reports in separate APICURON requests per participant ORCID
       admin_must_validate_before_sending_report: true # if true, once a resource is curated and accepted, it becomes public, yet it must be validated by the admin to sent the report to APICURON
       activity_terms:
         register_material:

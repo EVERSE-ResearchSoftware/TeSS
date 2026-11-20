@@ -38,11 +38,11 @@ class ApicuronControllerTest < ActionController::TestCase
       get :index
       assert_response :success
       assert_select "#apicuron_report_#{activity.id} .apicuron-awaiting_validation", count: 1
-      assert_select "#apicuron_report_#{waiting.id}", count: 0
+      assert_select "#apicuron_report_#{waiting.id}", count: 1
       assert_select 'select#status[onchange="this.form.submit()"]', count: 1
       assert_select 'select#activity_term[onchange="this.form.submit()"]', count: 1
       assert_select 'select#participant_id[onchange="this.form.submit()"]', count: 1
-      assert_select 'form[action="/curate/apicuron"] input[type=submit]', count: 0
+      assert_select 'form[action="/curate/apicuron"] input[type=submit]', count: 1
       assert_select 'a[title="Reset filters"]', text: /Reset filters/
       assert_select 'form[action="/curate/apicuron/validate"] .curator-floating-actions input[type=submit]',
                     value: 'Validate selected activities'

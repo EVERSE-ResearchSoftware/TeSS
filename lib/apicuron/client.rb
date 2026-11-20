@@ -24,8 +24,7 @@ module Apicuron
       request['version'] = '2'
       request['authorization'] = "bearer #{api_key}"
       request['Content-Type'] = 'application/json'
-      request.body = { reports: reports, delete_all: ["string"] }.to_json # can use `resource_id` as a 'global field' to avoid repetition, as mentionned in https://apicuron.org/docs/developer-guide/integration#global-fields
-      # request.body = { reports: reports, delete_all: ["dev-everse-tess"] }.to_json # can use `resource_id` as a 'global field' to avoid repetition, as mentionned in https://apicuron.org/docs/developer-guide/integration#global-fields
+      request.body = { reports: reports, delete_all: ["string"] }.to_json
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 30,
                                 write_timeout: 30) { |http| http.request(request) }
       return if response.is_a?(Net::HTTPSuccess)
