@@ -30,7 +30,7 @@ module Apicuron
       return if response.is_a?(Net::HTTPSuccess)
 
       failed_indices = orcid_failure_indices(response, reports)
-      raise Error.new("APICURON returned HTTP #{response.code}: #{response.body}. Body: #{request.body}.",
+      raise Error.new("APICURON returned HTTP #{response.code}: #{response.body.to_s.truncate(500)}",
                       orcid_failure_indices: failed_indices)
     end
 
