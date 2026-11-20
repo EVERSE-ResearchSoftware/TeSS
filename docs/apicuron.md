@@ -54,7 +54,7 @@ All participants need an authenticated profile ORCID. Missing/unverified ORCIDs 
 not block registration. Material/event activities currently cover manual UI/API
 registration only: scraped/source-associated resources, scraper users, and the
 default user are excluded. Private-space resources are excluded. Public named
-spaces use their own host (TODO: NOT SURE! PIN TO THE DEFAULT SPACE); reports link to the TeSS record, not the external
+spaces use their own host; reports link to the TeSS record, not the external
 training URL. Trainer reports link to the canonical trainer page.
 
 Reports retain the captured participant, ORCID, entity URI and UTC activity
@@ -104,8 +104,7 @@ apicuron:
 
 Install/update the Whenever crontab using the deployment's normal procedure.
 Both the scheduler and Sidekiq must be running. Each POST contains up to 100 report
-objects under `reports`, with v2 and bearer-authorization headers. No `delete_all`
-is sent. All ready reports are considered, not only today's registrations, so late
+objects under `reports`, with v2 and bearer-authorization headers. All ready reports are considered, not only today's registrations, so late
 approvals, admin validations and previous failures are not lost.
 
 The `tess:apicuron_backfill` task discovers missing activities for

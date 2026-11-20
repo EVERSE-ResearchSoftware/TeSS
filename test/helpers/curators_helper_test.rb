@@ -43,6 +43,16 @@ class CuratorsHelperTest < ActionView::TestCase
     assert_includes apicuron_report_status(materials(:approved_material)), 'awaiting backfill'
   end
 
+  test 'status line is translated, has alt text and survives a resource without a profile' do
+    status = apicuron_report_status(@material)
+    assert_includes status, 'alt="APICURON"'
+    assert_includes status, 'and shown in'
+    @material.stub(:user, nil) do
+      status = apicuron_report_status(@material)
+      assert_includes status, 'not eligible'
+    end
+  end
+
   test 'disabled integration and unsupported types have no status' do
     with_apicuron_settings(apicuron: { enabled: false }) { assert_nil apicuron_report_status(@material) }
     assert_nil apicuron_report_status(sources(:first_source))

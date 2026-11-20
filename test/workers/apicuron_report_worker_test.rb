@@ -36,8 +36,7 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     ApicuronReportWorker.new.perform
     assert_requested request, times: 1
     payload = JSON.parse(@sent_body)
-    assert_equal %w[delete_all reports], payload.keys.sort
-    assert_equal ['string'], payload['delete_all']
+    assert_equal %w[reports], payload.keys.sort
     assert_equal @reports.map(&:report), payload['reports']
     assert_equal '*/*', @sent_headers['Accept']
     assert_equal '2', @sent_headers['Version']
@@ -195,7 +194,7 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     insert_reports(ApicuronReportWorker::BATCH_SIZE)
     activity = @event.record_apicuron_activity
     request = stub_request(:post, @endpoint).with(
-      body: { reports: [activity.report], delete_all: ['string'] }.to_json
+      body: { reports: [activity.report] }.to_json
     ).to_return(status: 200)
     ApicuronReportWorker.new.perform
     assert_requested request, times: 1
@@ -221,7 +220,7 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
       assert_not_requested :post, @endpoint
       @reports.first.validate_for_submission!(users(:admin))
       request = stub_request(:post, @endpoint).with(
-        body: { reports: [@reports.first.report], delete_all: ['string'] }.to_json
+        body: { reports: [@reports.first.report] }.to_json
       ).to_return(status: 200)
       ApicuronReportWorker.new.perform
       assert_requested request, times: 1
@@ -244,14 +243,159 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     profile = profiles(:trainer_one_profile)
     activity = profile.record_apicuron_trainer_activity
     request = stub_request(:post, @endpoint).with(
-      body: { reports: [activity.report], delete_all: ['string'] }.to_json
+      body: { reports: [activity.report] }.to_json
     ).to_return(status: 200)
     ApicuronReportWorker.new.perform
     assert_requested request, times: 1
     assert activity.reload.submitted_at
   end
 
+  test 'a participant who is still unregistered never blocks others and is released once registered' do
+    other_report = create_other_participant_report
+    @reports.each { |activity| activity.update!(awaiting_apicuron_authentication: true) }
+    unregistered = @reports.first.report['curator_orcid']
+    requests = []
+    stub_apicuron(requests) { |orcids| orcids.include?(unregistered) ? checksum_failure(orcids, unregistered) : { status: 200 } }
+
+    ApicuronReportWorker.new.perform
+
+    assert_equal [[@other_orcid], [unregistered, unregistered]], requests
+    assert other_report.reload.submitted_at
+    @reports.each do |activity|
+      assert_nil activity.reload.submitted_at
+      assert activity.awaiting_apicuron_authentication?
+    end
+
+    WebMock.reset!
+    requests.clear
+    stub_apicuron(requests) { { status: 200 } }
+    ApicuronReportWorker.new.perform
+
+    assert_equal [[unregistered, unregistered]], requests
+    @reports.each do |activity|
+      assert activity.reload.submitted_at
+      refute activity.awaiting_apicuron_authentication?
+    end
+  end
+
+  test 'awaiting reports are retried per ORCID and a failing ORCID does not stop the next' do
+    other_report = create_other_participant_report
+    [*@reports, other_report].each { |activity| activity.update!(awaiting_apicuron_authentication: true) }
+    failing = @reports.first.report['curator_orcid']
+    requests = []
+    stub_apicuron(requests) { |orcids| orcids.include?(failing) ? { status: 503 } : { status: 200 } }
+
+    assert_raises(Apicuron::Client::Error) { ApicuronReportWorker.new.perform }
+
+    assert_equal [[failing, failing], [@other_orcid]].sort, requests.sort
+    assert other_report.reload.submitted_at
+    @reports.each do |activity|
+      assert_nil activity.reload.submitted_at
+      assert_match(/HTTP 503/, activity.last_error)
+    end
+  end
+
+  test 'reports set aside for registration keep their error when the remaining reports then fail' do
+    invalid_orcid = @reports.first.report['curator_orcid']
+    responses = [{ status: 400, body: { message: ["reports.0.Failed Orcid Checksum validation on (#{invalid_orcid})"] }.to_json },
+                 { status: 503 }]
+    stub_request(:post, @endpoint).to_return { responses.shift }
+
+    assert_raises(Apicuron::Client::Error) { ApicuronReportWorker.new.perform }
+
+    assert @reports.first.reload.awaiting_apicuron_authentication?
+    assert_match(/Failed Orcid Checksum/, @reports.first.last_error)
+    refute @reports.last.reload.awaiting_apicuron_authentication?
+    assert_match(/HTTP 503/, @reports.last.last_error)
+    @reports.each { |activity| assert_nil activity.submitted_at }
+  end
+
+  test 'a generic failure on one batch is recorded and later batches are still sent' do
+    insert_reports(ApicuronReportWorker::BATCH_SIZE - 1)
+    statuses = [503, 200]
+    stub_request(:post, @endpoint).to_return { { status: statuses.shift } }
+
+    assert_raises(Apicuron::Client::Error) { ApicuronReportWorker.new.perform }
+
+    assert_requested :post, @endpoint, times: 2
+    assert_equal ApicuronReportWorker::BATCH_SIZE, ApicuronReport.where.not(last_error: nil).count
+    assert_equal 1, ApicuronReport.where.not(submitted_at: nil).count
+  end
+
+  test 'a JSON array error body is treated as a generic failure' do
+    stub_request(:post, @endpoint).to_return(status: 400, body: '["unexpected"]')
+    assert_raises(Apicuron::Client::Error) { ApicuronReportWorker.new.perform }
+    @reports.each do |activity|
+      refute activity.reload.awaiting_apicuron_authentication?
+      assert_match(/HTTP 400/, activity.last_error)
+    end
+  end
+
+  test 'protocol errors are recorded and stop the run' do
+    [Net::ProtocolError, Net::HTTPBadResponse].each do |error|
+      WebMock.reset!
+      ApicuronReport.update_all(last_error: nil)
+      insert_reports(ApicuronReportWorker::BATCH_SIZE - 1) if ApicuronReport.count == @reports.size
+      stub_request(:post, @endpoint).to_raise(error)
+
+      assert_raises(error) { ApicuronReportWorker.new.perform }
+
+      assert_requested :post, @endpoint, times: 1
+      assert @reports.first.reload.last_error.present?
+    end
+  end
+
+  test 'stored errors contain neither the request body nor more than 500 characters of the response' do
+    orcid = @reports.first.report['curator_orcid']
+    stub_request(:post, @endpoint).to_return(status: 500, body: "boom #{'x' * 2000}")
+    assert_raises(Apicuron::Client::Error) { ApicuronReportWorker.new.perform }
+    @reports.each do |activity|
+      refute_includes activity.reload.last_error, orcid
+      assert_operator activity.last_error.length, :<=, 'APICURON returned HTTP 500: '.length + 500
+    end
+  end
+
+  test 'a concurrent run holds the lock and this run sends nothing' do
+    # Tests pin a single pooled connection, so a separate session is needed to simulate another process.
+    config = ApicuronReport.connection_db_config.configuration_hash
+    other = PG.connect(host: config[:host], port: config[:port], user: config[:username],
+                       password: config[:password], dbname: config[:database])
+    begin
+      assert_equal 't', other.exec("SELECT pg_try_advisory_lock(#{ApicuronReportWorker::LOCK_KEY})").getvalue(0, 0)
+      ApicuronReportWorker.new.perform
+      assert_not_requested :post, @endpoint
+      @reports.each { |activity| assert_nil activity.reload.submitted_at }
+    ensure
+      other.close
+    end
+  end
+
   private
+
+  def create_other_participant_report
+    other_user = users(:another_regular_user)
+    @other_orcid = '0000-0002-1825-0097'
+    other_user.profile.update_columns(orcid: @other_orcid, orcid_authenticated: true)
+    with_settings(feature: { material_under_admin_approval: true }) do
+      Material.create!(title: 'Other material', description: 'Training', url: 'https://example.org/other',
+                       user: other_user, approval_status: :approved)
+    end.registration_apicuron_report
+  end
+
+  def stub_apicuron(requests)
+    stub_request(:post, @endpoint).to_return do |sent_request|
+      orcids = JSON.parse(sent_request.body)['reports'].map { |report| report['curator_orcid'] }
+      requests << orcids
+      yield orcids
+    end
+  end
+
+  def checksum_failure(orcids, orcid)
+    messages = orcids.each_index.select { |index| orcids[index] == orcid }.map do |index|
+      "reports.#{index}.Failed Orcid Checksum validation on (#{orcid})"
+    end
+    { status: 400, body: { message: messages, error: 'Bad Request', statusCode: 400 }.to_json }
+  end
 
   def insert_reports(count)
     attributes = @reports.first.attributes.except('id')

@@ -122,6 +122,15 @@ class ApicuronControllerTest < ActionController::TestCase
     end
   end
 
+  test 'participant filter lists only users with an APICURON report' do
+    with_apicuron_settings(apicuron: { enabled: true }) do
+      activity = materials(:approved_material).record_apicuron_activity
+      get :index
+      assert_select 'select#participant_id option[value=?]', activity.participant_id.to_s, count: 1
+      assert_select 'select#participant_id option[value=?]', users(:another_regular_user).id.to_s, count: 0
+    end
+  end
+
   test 'trainer reports render even after the profile is no longer public' do
     with_apicuron_settings(apicuron: { enabled: true }) do
       trainer = profiles(:trainer_one_profile)

@@ -24,7 +24,7 @@ module Apicuron
       request['version'] = '2'
       request['authorization'] = "bearer #{api_key}"
       request['Content-Type'] = 'application/json'
-      request.body = { reports: reports, delete_all: ["string"] }.to_json
+      request.body = { reports: reports }.to_json
       response = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 30,
                                 write_timeout: 30) { |http| http.request(request) }
       return if response.is_a?(Net::HTTPSuccess)

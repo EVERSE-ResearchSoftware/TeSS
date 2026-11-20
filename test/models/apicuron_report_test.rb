@@ -282,6 +282,17 @@ class ApicuronReportTest < ActiveSupport::TestCase
     assert_raises(ActiveRecord::RecordInvalid) { activity.validate_for_submission!(users(:admin)) }
   end
 
+  test 'a failing APICURON hook never prevents saving a resource or profile' do
+    failing = -> { ApicuronReport.connection.execute('SELECT * FROM missing_apicuron_table') }
+    material = Material.new(title: 'Hook material', description: 'Training', url: 'https://example.org/hook', user: @user)
+    material.stub(:record_apicuron_activity, failing) { assert material.save }
+    assert Material.exists?(material.id)
+
+    profile = @user.profile
+    profile.stub(:record_apicuron_trainer_activity, failing) { assert profile.update(description: 'Still saved') }
+    assert_equal 'Still saved', profile.reload.description
+  end
+
   private
 
   def create_resource(klass, **attributes)
