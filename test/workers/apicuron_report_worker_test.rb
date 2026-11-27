@@ -7,8 +7,6 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     TeSS::Config.feature['apicuron']['admin_must_validate_before_sending_report'] = false
     TeSS::Config.feature['material_under_admin_approval'] = true
     TeSS::Config.feature['event_under_admin_approval'] = true
-    @original_key = ENV['APICURON_API_KEY']
-    ENV['APICURON_API_KEY'] = 'test-apicuron-key'
     @user = users(:regular_user)
     @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
     User.current_user = users(:admin)
@@ -23,7 +21,6 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
 
   teardown do
     TeSS::Config.feature = @original_features
-    ENV['APICURON_API_KEY'] = @original_key
   end
 
   test 'submits both activity types together using the exact v2 contract' do

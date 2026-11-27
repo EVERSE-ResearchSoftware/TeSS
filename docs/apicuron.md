@@ -1,17 +1,21 @@
-# TeSS activities and APICURON reports
+# APICURON Integration (`docs/APICURON.md`)
 
-TeSS records eligible user activities as durable `ApicuronReport` entries and
-submits their report payloads to APICURON v2 in daily batches. The integration is
-disabled by default. An activity is the user's contribution in TeSS; a report is
-the representation sent to APICURON, not proof of a remotely awarded badge.
+Read before modifying `Apicuron*`, `ApicuronReport`, `Apicuron::Client`, `ApicuronReportWorker`, or APICURON UI/admin views.
 
-## Configuration
+## Core Concepts & Vocabulary
 
-Apply database migrations before enabling the integration. Existing unsent and
-submitted entries from the initial credit ledger are preserved by the redesign
-migration. Previously unsent entries require admin validation by default.
+- **Activity vs. report:** An *activity* is a user contribution in TeSS; a *report* is the payload sent to APICURON v2 (not proof of a remotely awarded badge). One `ApicuronReport` = one participant's activity on a resource.
+- **Separate gates:**
+  - TeSS ORCID verification != APICURON account registration.
+  - Resource approval != site-admin report validation.
+- **Delivery guarantee:** At-least-once (not guaranteed exactly-once). Retries after lost responses or interrupted commits may resend payloads; true deduplication requires APICURON-side handling.
 
-Configure the appropriate environment in `config/tess.yml`:
+## Configuration & Migrations
+
+- Configure under `feature.apicuron` in `config/tess.yml` (template/docs in `config/tess.example.yml`). Keep secrets out of git (`APICURON_API_KEY` env var or `apicuron_api_key` in `config/secrets.yml`).
+- Endpoint must use HTTPS; redirects are not followed.
+- Migrations were squashed into `create_apicuron_reports` prior to deployment; do not add rename migrations for unreleased tables.
+- Preserved legacy credit-ledger entries from migration require admin validation by default when unsent.
 
 ```yaml
 production:
@@ -21,7 +25,7 @@ production:
     apicuron:
       enabled: true
       resource_id: everse-tess
-      endpoint: https://apicuron.org/api/reports
+      endpoint: [https://apicuron.org/api/reports](https://apicuron.org/api/reports)
       admin_must_validate_before_sending_report: true
       activity_terms:
         register_material:
@@ -30,137 +34,67 @@ production:
           enabled: true
         register_as_a_trainer:
           enabled: true
+
 ```
 
-Each material/event activity requires its corresponding resource approval flag.
-Turning that flag off stops recording and sending that activity, even if APICURON
-and its term are enabled. Trainer activities require neither resource flag.
-Individual terms can be disabled without disabling other activities. Switches are
-checked again at delivery. Configure the matching terms in APICURON itself.
+## Implemented Activities & Eligibility
 
-Supply `APICURON_API_KEY` in the Sidekiq worker's environment, or configure
-`apicuron_api_key` in `config/secrets.yml`. Never commit an API key. The endpoint
-must use HTTPS; redirects are not followed.
-
-## Implemented activities
-
-| Activity term | Participant | Activity time | Resource approval |
+| Term | Participant | Activity time | Resource approval required |
 | --- | --- | --- | --- |
 | `register_material` | Registering user | Material `created_at` | First material approval |
 | `register_event` | Registering user | Event `created_at` | First event approval |
-| `register_as_a_trainer` | Profile owner | First becoming a public trainer | Not required |
+| `register_as_a_trainer` | Profile owner | First public trainer timestamp | None |
 
-All participants need an authenticated profile ORCID. Missing/unverified ORCIDs do
-not block registration. Material/event activities currently cover manual UI/API
-registration only: scraped/source-associated resources, scraper users, and the
-default user are excluded. Private-space resources are excluded. Public named
-spaces use their own host; reports link to the TeSS record, not the external
-training URL. Trainer reports link to the canonical trainer page.
+- **ORCID:** Participant must have an authenticated TeSS ORCID profile. Missing/unverified ORCIDs do not block registration. Later ORCID authentication discovers earlier eligible registrations during backfill and retains the trainer's initial public timestamp.
+- **Scope & URLs:** Material/event activities cover manual UI/API registration only (exclude scraped/source-linked resources, scraper users, default user, and private spaces). Named public spaces use their own host; reports link to the TeSS record (not external training URLs), and trainer reports link to the canonical trainer page.
+- **Immutability vs. pre-send checks:** Edits, reapproval, or trainer public/private toggles do not create new registration activities; prior approval is not revoked by later rejection/editing. However, privacy, term switches, ORCID authentication, and trainer public visibility are rechecked before sending; ineligible items stay held. Already-submitted reports remain in the ledger after resource deletion.
+- **Hook safety:** Wrap `after_save` bookkeeping on `Material`, `Event`, and `Profile` in `ApicuronReport.safely(record) { ... }` (savepoint + rescue + log) so saves never fail. Never `throw`/`break` out of a transaction block; use flags.
 
-Reports retain the captured participant, ORCID, entity URI and UTC activity
-timestamp. Edits, reapproval and trainer public/private toggles do not create
-another registration activity. A trainer's first public-registration time is
-retained even when their ORCID is authenticated later.
+## Admin Review & UI
 
-Once a resource has been approved, subsequent rejection or editing does not revoke
-its activity or retract its report. Privacy, current term switches, authenticated
-ORCID ownership and trainer public visibility are rechecked before sending.
-Reports for unavailable/private resources or no-longer-authenticated identities
-remain held. Already submitted reports remain in the ledger after deletion.
+- **Dashboard (`/curate/apicuron`):** Site-admin-only (linked in admin user menu when enabled). Blocked for global curators, space admins, and standard users. Approving a resource at `/curate/resources` does not validate its APICURON report.
+- **Validation:** When `admin_must_validate_before_sending_report` is `true` (default), site admins must validate eligible activities (recording validator + timestamp; no network call). Items awaiting resource approval cannot be validated early. Setting the flag to `false` bypasses only this validation step; toggling it back holds remaining unvalidated reports.
+- **Statuses & filters:** Filter by activity term, participant, and lifecycle status (submitted, pending, failed, awaiting approval, awaiting validation). Admin material/event pages also show report status. HTTP 2xx = accepted by APICURON, not independent badge verification.
+- **User notices & cards:**
+- Users awaiting APICURON registration see a notice with pending count, `https://apicuron.org` link, and configured site title on their own home page and above BIP!Scholar on their own trainer page only.
+- Resource-card status icons show only to the registering user using existing Font Awesome helpers and inline overlay markup (no new stylesheet placement rules unless requested).
 
-## Site-admin activity review
+## Scheduling, Backfill & Worker Contract
 
-`/curate/apicuron` is a separate **site-admin-only** dashboard, also linked in the
-admin user menu when enabled. Global curators, space admins and ordinary users
-cannot access it or validate activities. This is separate from `/curate/resources`:
-approving a resource does not validate its APICURON report.
+- **Schedule:** Daily at `02:00` in existing Whenever/cron timezone (`config/schedule.yml`: `every: day`, `at: '2am'`), running `tess:apicuron_backfill tess:apicuron_report` (backfill first so newly found activities send in the same run). Both Whenever/cron and Sidekiq must run.
+- **Backfill:** Idempotent (`tess:apicuron_backfill`). Discovers missing activities for approved materials/events (using current owner when original registrant is unavailable) and currently public trainers (using profile `created_at` if no first-public timestamp exists; preserve that timestamp on later saves). Respects term switches and admin validation; does not queue delivery itself.
+- **Worker & client (`ApicuronReportWorker`, `Apicuron::Client`):**
+- Preserve APICURON v2 request format; send batches of up to 100 reports under `reports` with v2 and bearer auth headers.
+- Process all ready reports (not just today's) so late approvals, validations, and prior retries are caught.
+- Coordinate runs with Postgres advisory lock (`pg_try_advisory_lock`)—never long transactions or row locks. Persist each batch's outcome immediately after its HTTP call.
+- **Checksum 400 handling:** On HTTP 400 with indexed checksum failure (e.g., `{"message":["reports.0.Failed Orcid Checksum validation on (0009-0008-6767-6721)"],"error":"Bad Request","statusCode":400}`), set only matching indexed reports aside as awaiting APICURON registration and immediately resend the remaining batch items. Retry items awaiting registration once per ORCID per run; clear awaiting status once a participant registers or succeeds. Do not assume all items in a 400 batch need registration.
+- **Errors & retries:** Treat non-Hash JSON error bodies as generic failures (leave affected reports pending, persist error, continue other batches). Treat `Net::ProtocolError`, `Net::HTTPBadResponse`, timeouts, and connection errors as unreachable-endpoint errors and stop the run. Raise errors at end of run for Sidekiq retries (5) and next daily run.
+- **Security/logging:** Never log or store request bodies (contain ORCIDs) or API keys. Truncate stored/logged response bodies to 500 chars.
 
-By default, `admin_must_validate_before_sending_report` is true. Site admins select
-eligible activities and validate them for submission. The ledger records who
-validated each activity and when. Trainer activities also need this validation.
-An activity waiting for material/event approval cannot be validated early.
-Validation does not make a network request.
+## Deferred Terms (Reserved, Not Implemented)
 
-Setting this flag to false bypasses only this extra review, not resource approval,
-ORCID authentication or activity-term requirements. Previously unvalidated eligible
-reports can then be submitted; re-enabling review holds remaining unvalidated reports.
+Do not implement or send reports for these without explicit rules, capture hooks, tests, and term support (enabling the config flag alone does nothing):
 
-Filter the dashboard by activity term, participant and lifecycle status. Submitted
-reports, pending reports, failures, activities awaiting approval and activities
-awaiting validation remain inspectable. Admin material/event pages also show their
-registration report status. A successful status means APICURON returned HTTP 2xx;
-it does not independently verify a remotely awarded badge.
+- `curated_by_accepting` (approval scope, self-approval, pre-approved creation)
+- `curated_by_editing` (substantive edit definition, co-curator approval, editor attribution, reapproval)
+- `register_through_source` (provider owner vs. editors, ingestion vs. review snapshot, updates, backfill)
+- `has_authored` (types/roles, ORCID matching, approval/timestamp gating, add/remove/retrospective)
+- `has_contributed` (roles, multi-participant, approval/timestamp gating, add/remove)
 
-## Scheduling and reconciliation
+Broader resource types beyond Materials, Events, and trainer profiles are also future work.
 
-The `tess:apicuron_report` task queues `ApicuronReportWorker` in Sidekiq daily at
-02:00 in the existing Whenever/cron timezone. Override `config/schedule.yml`:
+## Known Intentional Behaviors (Do Not "Fix" Unasked)
 
-```yaml
-apicuron:
-  every: day
-  at: '2am'
+- CI runs without an APICURON API key.
+- `entity_uri` behavior for named Spaces.
+- `deliverable?` does not recheck approval, visibility, or banned users.
+- Dashboard filters are SQL approximations of `delivery_status`.
+
+## Tests
+
+Run targeted Minitest suites in Docker:
+
+```bash
+docker compose run --rm test rails test test/workers/apicuron_report_worker_test.rb
+
 ```
-
-Install/update the Whenever crontab using the deployment's normal procedure.
-Both the scheduler and Sidekiq must be running. Each POST contains up to 100 report
-objects under `reports`, with v2 and bearer-authorization headers. All ready reports are considered, not only today's registrations, so late
-approvals, admin validations and previous failures are not lost.
-
-The `tess:apicuron_backfill` task discovers missing activities for
-approved materials/events and currently public trainers. It does not queue
-submission itself: the scheduled job runs it right before `tess:apicuron_report`,
-so newly discovered activities are sent in the same run. It can also be run manually.
-It respects term switches and admin validation. Repeated runs are idempotent.
-It also discovers earlier registrations after ORCID authentication.
-
-Historical material/event backfill uses the current resource owner, since the
-original registrant cannot always be reconstructed. Historical trainer backfill
-uses profile `created_at` when no first-public timestamp was captured. That timestamp
-is preserved on subsequent profile saves so reconciliation does not duplicate it.
-
-## Reliability
-
-Activity identity includes resource, activity term, participant and occurrence
-timestamp, allowing future activities with multiple participants. A unique database
-index prevents duplicate local reports. A database advisory lock lets only one worker
-run send at a time, so overlapping schedules cannot send the same report
-concurrently; no transaction or row lock is held during the HTTP requests, and each
-outcome is saved as soon as its request finishes. Success marks the batch submitted. When
-APICURON rejects a request because some participants' ORCIDs are not registered
-(HTTP 400, `reports.N.Failed Orcid Checksum validation`), only those reports are set
-aside as awaiting APICURON registration and the rest of the batch is sent again, so
-one unregistered participant never holds back the others. Reports awaiting
-registration are retried once per ORCID on each run and are released as soon as the
-participant registers. Any other failure persists an error on the affected batch,
-leaves its reports pending and does not stop other batches, except that an
-unreachable endpoint (timeouts, connection errors) ends the run. Errors are raised
-at the end of the run for five Sidekiq retries and the next daily run. Error messages
-are visible to site admins; API keys and payloads are not logged. A permanently
-invalid batch requires operator intervention.
-
-**Delivery is at least once, not guaranteed exactly once.** If APICURON accepts a
-request but the response is lost, or the worker stops before committing its
-acknowledgement, retrying sends the same payload. Absolute prevention of duplicate
-remote awards requires APICURON-side deduplication or an idempotency mechanism not
-specified in the supplied HTTP contract.
-
-## Deferred activity terms and open decisions
-
-These terms are reserved under `feature.apicuron.activity_terms` but **not
-implemented**. Setting their `enabled` flag does not activate them. The common
-`ApicuronReport.record_activity` path supports a participant, resource, term,
-stable timestamp, entity URI and resource-approval readiness; a future implementation
-must add its explicit eligibility rules, capture hooks, tests and supported term.
-
-| Term | Questions to settle before implementation |
-| --- | --- |
-| `curated_by_accepting` | First approval or every approval transition? Self-approval? Already-approved creation? What counts as a distinct action? |
-| `curated_by_editing` | Which substantive edits qualify? How does another curator approve them? Which editor(s) receive an activity per review cycle? What happens to edits needing reapproval? |
-| `register_through_source` | Credit provider owner, editors or both? Snapshot recipients at ingestion or review? Once per new resource or also updates? Historical recipient reconstruction? |
-| `has_authored` | Which resource types and author roles? Match authenticated ORCIDs only? Activity timestamp and approval gating? Removal/readdition and retrospective matches? |
-| `has_contributed` | Which contributor roles count? Multiple participants? Approval gating, activity time and removal/readdition? |
-
-The current implementation does not invent historical curation activities or send
-reports for authors, contributors or ingestion. Broader resource types beyond
-Materials, Events and trainer profiles remain future work.
