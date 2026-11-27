@@ -1,9 +1,21 @@
 <% activator ||= nil %>
 <% active ||= false %>
 <% view_all_link ||= nil %>
-<% shown_count ||= resources.count%>
-<% total_count ||= resources.count %>
 <% limit ||= 30 %>
+<% if model == Material || model == Event %>
+  <% if resources.klass == model %>
+    <% resources = visible_resources(resources) %>
+  <% else %>
+    <% resources = visible_resource_items(resources, model) %>
+  <% end %>
+<% end %>
+<% total_count ||= resources.count %>
+<% resources = resources.limit(limit) if limit %>
+<% shown_count ||= if (model == Material || model == Event) && resources.klass != model
+                     resources.where(resource_id: model.select(:id)).count
+                   else
+                     resources.count
+                   end %>
 <% name ||= model.model_name.human.singularize.downcase %>
 <% id ||= model.model_name.plural %>
 <% active = activator.check_pane(id) if activator %>

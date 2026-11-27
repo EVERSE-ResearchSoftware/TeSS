@@ -65,6 +65,7 @@
         <% topics = @learning_path.topic_links.joins(:topic) %>
         <% topic_count = topics.count %>
         <% topics.each do |lpt| %>
+          <% visible_materials = visible_resources(lpt.topic.materials.in_current_space) %>
           <% classes = ['learning-path-topic'] %>
           <% classes << 'single-topic' if topic_count == 1 %>
           <% classes << 'unordered' if @learning_path.unordered? %>
@@ -77,7 +78,7 @@
                 <span class="label label-default"><%= competency %></span>
               <% end %>
               <span class="label label-default">
-                <i class="fa fa-book"></i> <%= pluralize(lpt.topic.material_items.count, 'material') %>
+                <i class="fa fa-book"></i> <%= pluralize(visible_materials.count, 'material') %>
               </span>
             </div>
             <div class="learning-path-topic-contents">
@@ -88,7 +89,7 @@
               <% end %>
 
               <ul style="padding-left: 0; overflow: auto;">
-                <% lpt.topic.material_items.each do |object| %>
+                <% visible_resource_items(lpt.topic.material_items, Material).each do |object| %>
                   <%= render partial: object.to_partial_path, locals: { show_order: false,
                                                                         learning_path_topic_item: object,
                                                                         topic_link: lpt } %>

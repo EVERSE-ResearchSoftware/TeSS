@@ -22,8 +22,8 @@
 
     <div class="my-3">
       <% resource_limit = 30 %>
-      <% visible_materials = policy_scope(@content_provider.materials.visible_in_space.in_current_space).from_verified_users.not_disabled %>
-      <% visible_events = policy_scope(@content_provider.events.visible_in_space.in_current_space).from_verified_users.not_disabled %>
+      <% visible_materials = visible_resources(@content_provider.materials.visible_in_space.in_current_space).from_verified_users %>
+      <% visible_events = visible_resources(@content_provider.events.visible_in_space.in_current_space).from_verified_users %>
       <% materials = visible_materials.limit(resource_limit) %>
       <% materials_count = visible_materials.count %>
       <% upcoming_events = visible_events.not_finished.order(start: :asc) %>

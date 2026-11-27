@@ -56,9 +56,9 @@
     </div>
     <div class="my-3">
       <% materials = @learning_path_topic.material_items %>
-      <% materials_count = materials.count %>
+      <% materials_count = visible_resource_count(@learning_path_topic.materials.in_current_space) %>
+      <% e = visible_resources(@learning_path_topic.events.in_current_space.from_verified_users) %>
       <% event_items = @learning_path_topic.event_items %>
-      <% e = @learning_path_topic.events.from_verified_users.not_disabled %>
       <% events_count = e.count %>
       <% not_finished_events_count = e.not_finished.count %>
       <% activator = tab_activator %>

@@ -771,4 +771,20 @@ class CollectionsControllerTest < ActionController::TestCase
     assert_redirected_to collection_path(assigns(:collection))
     assert_equal 'Some comment', ci1.reload.comment
   end
+
+  test 'collection resource counts omit unapproved and disabled items' do
+    @collection.items.destroy_all
+    @collection.materials << materials(:approved_material)
+    @collection.materials << materials(:requested_material)
+    events(:one).update_columns(approval_status: 1)
+    @collection.events << events(:one)
+
+    with_settings(feature: { material_under_admin_approval: true, event_under_admin_approval: true }) do
+      get :show, params: { id: @collection }
+      assert_response :success
+      assert_select '#materials .search-results-count', text: 'Showing 1 material'
+      assert_select '#events .search-results-count', text: /Showing 0 events/
+      assert_select 'a[href=?]', material_path(materials(:requested_material)), count: 0
+    end
+  end
 end

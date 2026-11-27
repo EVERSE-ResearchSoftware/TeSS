@@ -88,9 +88,9 @@ class StaticController < ApplicationController
     count_strings = {}
     return count_strings if Space.current_space.default? && !TeSS::Config.site.dig('home_page', 'counters')
 
-    count_strings['events'] = policy_scope(Space.current_space.events.where.not(end: nil).where('events.end > ?', Time.zone.now)).count
-    count_strings['last_month_events'] = Space.current_space.events.where('events.created_at > ?', 1.month.ago).count
-    count_strings['materials'] = policy_scope(Space.current_space.materials).count
+    count_strings['events'] = view_context.visible_resource_count(Space.current_space.events.where.not(end: nil).where('events.end > ?', Time.zone.now))
+    count_strings['last_month_events'] = view_context.visible_resource_count(Space.current_space.events.where('events.created_at > ?', 1.month.ago))
+    count_strings['materials'] = view_context.visible_resource_count(Space.current_space.materials)
     count_strings['workflows'] = Space.current_space.workflows.count
     count_strings['learning_paths'] = Space.current_space.learning_paths.count
     count_strings['content_providers'] = policy_scope(ContentProvider.visible_in_space).count

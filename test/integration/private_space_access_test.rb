@@ -247,7 +247,7 @@ class PrivateSpaceAccessTest < ActionController::TestCase
 
   # --- materials#index (main TeSS listing) --------------------------
 
-  test 'U2 does NOT see M1 in the main TeSS materials list' do
+  test 'U2 does NOT see M1 in the default space' do
     @controller = MaterialsController.new
     with_settings(feature: { spaces: true }) do
       sign_in @u2
@@ -258,13 +258,25 @@ class PrivateSpaceAccessTest < ActionController::TestCase
     end
   end
 
-  test 'U1 sees M1 in the main TeSS materials list' do
+  test 'U1 does NOT see M1 in the default space' do # resources created in private space only live there
     @controller = MaterialsController.new
     with_settings(feature: { spaces: true }) do
       sign_in @u1
       get :index
       assert_response :success
-      assert_includes assigns(:materials), @m1
+      refute_includes assigns(:materials), @m1
+    end
+  end
+
+  test 'U1 sees M1 in the space where it has been created' do
+    @controller = MaterialsController.new
+    with_settings(feature: { spaces: true }) do
+      sign_in @u1
+      with_host(@s1.host) do
+        get :index
+        assert_response :success
+        assert_includes assigns(:materials), @m1
+      end
     end
   end
 end

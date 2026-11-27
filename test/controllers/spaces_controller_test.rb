@@ -269,4 +269,17 @@ class SpacesControllerTest < ActionController::TestCase
     assert_response :success
     assert_select 'img.space-logo[style*="background-color"]'
   end
+
+  test 'space card counts omit requested and disabled resources' do
+    @space.materials.update_all(space_id: nil)
+    materials(:approved_material).update_columns(space_id: @space.id)
+    materials(:requested_material).update_columns(space_id: @space.id)
+    with_settings(feature: { material_under_admin_approval: true }) do
+      get :index
+      assert_response :success
+      assert_select 'li.masonry-brick', text: /#{@space.title}/ do
+        assert_select 'strong', text: '1 training material'
+      end
+    end
+  end
 end

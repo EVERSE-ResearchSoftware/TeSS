@@ -602,4 +602,21 @@ class LearningPathTopicsControllerTest < ActionController::TestCase
     assert_redirected_to learning_path_topic_path(assigns(:learning_path_topic))
     assert_equal 'Some comment', topic_item.reload.comment
   end
+
+  test 'topic card and detail counts omit unapproved materials' do
+    @learning_path_topic.items.destroy_all
+    @learning_path_topic.materials << materials(:approved_material)
+    @learning_path_topic.materials << materials(:requested_material)
+
+    with_settings(feature: { material_under_admin_approval: true }) do
+      get :index
+      assert_response :success
+      assert_select 'li.masonry-brick', text: /#{@learning_path_topic.title}/ do
+        assert_select '.label', text: '1 materials'
+      end
+      get :show, params: { id: @learning_path_topic }
+      assert_response :success
+      assert_select '#materials .search-results-count', text: 'Showing 1 material'
+    end
+  end
 end

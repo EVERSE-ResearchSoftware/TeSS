@@ -631,4 +631,70 @@ class ContentProvidersControllerTest < ActionController::TestCase
     assert_response :success
     assert_select 'a.btn[href=?]', new_content_provider_source_path(@content_provider), text: 'Add source', count: 0
   end
+
+  test 'cached provider counts follow approval changes and viewer access' do
+    provider = content_providers(:iann)
+    provider.materials.update_all(content_provider_id: nil)
+    material = materials(:approved_material)
+    material.update!(content_provider: provider)
+    previous_caching = @controller.perform_caching
+    previous_store = @controller.cache_store
+    @controller.perform_caching = true
+    @controller.cache_store = ActiveSupport::Cache::MemoryStore.new
+
+    with_settings(feature: { material_under_admin_approval: true }) do
+      get :index
+      assert_select 'li.masonry-brick', text: /#{provider.title}/ do
+        assert_select 'strong', text: '1 training material'
+      end
+      material.update!(approval_status: :requested)
+      get :index
+      assert_select 'li.masonry-brick', text: /#{provider.title}/ do
+        assert_select 'strong', text: /training material/, count: 0
+      end
+      sign_in users(:admin)
+      get :index
+      assert_select 'li.masonry-brick', text: /#{provider.title}/ do
+        assert_select 'strong', text: '1 training material'
+      end
+    end
+  ensure
+    @controller.perform_caching = previous_caching
+    @controller.cache_store = previous_store
+  end
+
+  test 'associated resource summaries filter hidden records before limiting the displayed list' do
+    provider = content_providers(:iann)
+    provider.materials.update_all(content_provider_id: nil)
+    materials(:requested_material).update_columns(content_provider_id: provider.id)
+    31.times do |i|
+      material = materials(:approved_material).dup
+      material.assign_attributes(title: "Visible association #{i}", slug: nil, content_provider: provider)
+      material.save!
+    end
+
+    with_settings(feature: { material_under_admin_approval: true }) do
+      get :show, params: { id: provider }
+      assert_response :success
+      assert_select '#materials .search-results-count', text: /Showing 30 materials\s+out of 31/
+      assert_select '#materials li.masonry-brick', count: 30
+      assert_select 'a[href=?]', material_path(materials(:requested_material)), count: 0
+    end
+  end
+
+  test 'provider association summaries exclude requested and disabled resources' do
+    provider = content_providers(:iann)
+    provider.materials.update_all(content_provider_id: nil)
+    provider.events.update_all(content_provider_id: nil)
+    materials(:approved_material).update_columns(content_provider_id: provider.id)
+    materials(:requested_material).update_columns(content_provider_id: provider.id)
+    events(:one).update_columns(content_provider_id: provider.id, approval_status: 1)
+
+    with_settings(feature: { material_under_admin_approval: true, event_under_admin_approval: true }) do
+      get :show, params: { id: provider }
+      assert_response :success
+      assert_select '#materials .search-results-count', text: 'Showing 1 material'
+      assert_select '#events .search-results-count', text: /Showing 0 events/
+    end
+  end
 end

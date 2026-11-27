@@ -18,6 +18,7 @@ class SearchController < ApplicationController
                                       spaces.pluck(:id)
                                     end
         @results[model_name.underscore.pluralize.to_sym] = Sunspot.search(model) do
+          model.filter_resource_visibility(self, current_user) if model == Material || model == Event
           without(:space_id, private_provider_space_ids) if private_provider_space_ids.present?
 
           if Facets.applicable?(:across_all_spaces, model)

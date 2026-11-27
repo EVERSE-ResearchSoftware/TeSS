@@ -249,4 +249,24 @@ class NodesControllerTest < ActionController::TestCase
       assert_select '.masonry-brick-heading h4', text: 'Learn about plants'
     end
   end
+
+  test 'node cards and association counts omit requested resources' do
+    @node.materials.clear
+    @node.content_providers.update_all(node_id: nil)
+    @node.materials << materials(:approved_material)
+    @node.materials << materials(:requested_material)
+
+    with_settings(feature: { material_under_admin_approval: true }) do
+      get :index
+      assert_response :success
+      assert_select 'li.masonry-brick', text: /#{@node.name}/ do
+        assert_select 'strong', text: '1 training material'
+      end
+
+      get :show, params: { id: @node }
+      assert_response :success
+      assert_select '#materials .search-results-count', text: 'Showing 1 material'
+      assert_select 'a[href=?]', material_path(materials(:requested_material)), count: 0
+    end
+  end
 end

@@ -930,4 +930,17 @@ class StaticControllerTest < ActionController::TestCase
       end
     end
   end
+
+  test 'home counts exclude disabled materials and events even for administrators' do
+    sign_in users(:admin)
+    Material.update_all(visible: false)
+    Event.update_all(visible: false)
+    with_settings(site: { home_page: { counters: true } }) do
+      get :home
+      assert_response :success
+      assert_equal 0, assigns(:count_strings)['materials']
+      assert_equal 0, assigns(:count_strings)['events']
+      assert_equal 0, assigns(:count_strings)['last_month_events']
+    end
+  end
 end

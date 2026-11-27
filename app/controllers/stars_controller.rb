@@ -5,6 +5,10 @@ class StarsController < ApplicationController
 
   def index
     @stars = current_user.stars.order('created_at DESC')
+    [Material, Event].each do |model|
+      hidden_resources = model.where.not(id: view_context.visible_resources(model.all).select(:id))
+      @stars = @stars.where.not(resource_type: model.name, resource_id: hidden_resources.select(:id))
+    end
   end
 
   def create
