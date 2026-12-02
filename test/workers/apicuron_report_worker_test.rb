@@ -7,6 +7,7 @@ class ApicuronReportWorkerTest < ActiveSupport::TestCase
     TeSS::Config.feature['apicuron']['admin_must_validate_before_sending_report'] = false
     TeSS::Config.feature['material_under_admin_approval'] = true
     TeSS::Config.feature['event_under_admin_approval'] = true
+    Rails.application.config.secrets.apicuron_api_key = 'apicuron_key'
     @user = users(:regular_user)
     @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
     User.current_user = users(:admin)

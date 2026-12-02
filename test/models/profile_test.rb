@@ -202,4 +202,21 @@ class ProfileTest < ActiveSupport::TestCase
     banned_q = Profile.query('Banned')
     assert_equal 0, banned_q.length
   end
+
+  test 'should unauthenticate orcid when the identifier changes' do
+    profile = profiles(:trainer_one_profile)
+    profile.update_columns(website: nil)
+
+    assert profile.orcid_authenticated
+    assert profile.update(orcid: '0000-0002-1694-233X')
+    refute profile.reload.orcid_authenticated
+  end
+
+  test 'should keep orcid authenticated when an unrelated profile field changes' do
+    profile = profiles(:trainer_one_profile)
+    profile.update_columns(website: nil)
+
+    assert profile.update(description: 'Updated profile description')
+    assert profile.reload.orcid_authenticated
+  end
 end
