@@ -46,7 +46,8 @@ en:
       one: 'You have %{count} activity on %{site_name} waiting to be credited on your ORCID profile. Register with APICURON to have this activity credited.'
       other: 'You have %{count} activities on %{site_name} waiting to be credited on your ORCID profile. Register with APICURON to have these activities credited.'
     authentication_notice_link: 'Visit APICURON'
-    status_line_html: '%{status} and shown in %{orcid}'
+    status_line_html: '%{status}'
+    orcid_html: ' and shown in %{orcid}'
   features:
     enabled: Features enabled
     about:

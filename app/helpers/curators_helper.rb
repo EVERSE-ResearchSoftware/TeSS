@@ -91,6 +91,7 @@ module CuratorsHelper
     profile = resource.user&.profile
     status_span = content_tag(:span, t("apicuron.status.#{status}"), class: "apicuron-report-status apicuron-#{status}")
     image_tag('apicuron.png', height: 12, alt: 'APICURON') + ':  ' +
-      (profile ? t('apicuron.status_line_html', status: status_span, orcid: orcid_link(profile)) : status_span)
+      (profile ? t('apicuron.status_line_html', status: status_span) : status_span) +
+      (status == :submitted ? t('apicuron.orcid_html', orcid: orcid_link(profile)) : '')
   end
 end

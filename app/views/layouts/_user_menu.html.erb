@@ -80,7 +80,9 @@
       <% if is_admin %>
         <% if ApicuronReport.enabled? %>
           <li class="dropdown-item">
-            <%= link_to t('apicuron.dashboard.title'), curate_apicuron_path %>
+            <%= link_to curate_apicuron_path do %>
+              <i class="fa fa-trophy"></i> <%= t('apicuron.dashboard.title', default: 'Curate APICURON Activities') %>
+            <% end %>
           </li>
         <% end %>
         <li class="dropdown-item">
