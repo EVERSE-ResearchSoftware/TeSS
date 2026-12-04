@@ -149,6 +149,7 @@ class SourcesController < ApplicationController
   def set_content_provider
     @content_provider = @source.content_provider if @source
     @content_provider ||= ContentProvider.friendly.find(params[:content_provider_id])
+    authorize @content_provider, :shown?
   end
 
   # Never trust parameters from the scary internet, only allow the white list through.

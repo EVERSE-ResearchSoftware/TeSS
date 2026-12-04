@@ -1,6 +1,6 @@
 <li class="masonry-brick media-item large block-item learning-path-bg-<%= (learning_path.id % 4) + 1 -%>">
   <%= space_tag(learning_path) %>
-  <% cache(learning_path, expires_in: 1.hour) do %>
+  <% cache([learning_path, resource_visibility_cache_key, learning_path.topics_materials], expires_in: 1.hour) do %>
     <%= link_to learning_path, class: 'link-overlay' do %>
       <%= item_order_badge(collection_item) if defined? collection_item %>
 
@@ -31,7 +31,7 @@
             <span class="label label-default"><%= competency %></span>
           <% end %>
           <span class="label label-default"><i class="fa fa-folder-open"></i> <%= pluralize(learning_path.topics.count, 'topic') %></span>
-          <span class="label label-default"><i class="fa fa-book"></i> <%= pluralize(learning_path.topics_materials.count, 'materials') %></span>
+          <span class="label label-default"><i class="fa fa-book"></i> <%= pluralize(visible_resource_count(learning_path.topics_materials.in_current_space), 'materials') %></span>
         </div>
 
         <div>

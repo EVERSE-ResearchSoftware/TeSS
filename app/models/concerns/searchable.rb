@@ -28,6 +28,37 @@ module Searchable
       false
     end
 
+    # Restricts Solr matches before computing totals, facets or pagination.
+    #
+    # search:: The Sunspot query DSL.
+    # user:: The current user, or nil.
+    # include_disabled:: Whether the search explicitly includes disabled records.
+    # Returns:: The last query restriction applied, or nil.
+    def filter_resource_visibility(search, user, include_disabled: false)
+      return unless name == 'Material' || name == 'Event'
+
+      search.with(:visible, true) unless include_disabled
+      return if user&.is_admin?
+
+      accessible_space_ids = ApplicationPolicy::Scope.accessible_space_ids(user)
+      inaccessible_space_ids = Space.where.not(id: accessible_space_ids).pluck(:id)
+      search.without(:space_id, inaccessible_space_ids) if inaccessible_space_ids.any?
+      return unless TeSS::Config.feature["#{model_name.singular}_under_admin_approval"]
+
+      admin_space_ids = user ? user.space_roles.where(key: 'admin').pluck(:space_id) : []
+      public_space_ids = Space.where(is_private: [false, nil]).pluck(:id) if user&.is_curator?
+      approval_label = I18n.t("#{model_name.plural}.approval_status.approved")
+      search.any_of do
+        with(:approval_status, approval_label)
+        with(:user_id, user.id) if user
+        with(:space_id, admin_space_ids) if admin_space_ids.any?
+        if public_space_ids
+          with(:space_id, nil)
+          with(:space_id, public_space_ids) if public_space_ids.any?
+        end
+      end
+    end
+
     # Searches and filters resources of the including model using Solr (via Sunspot),
     # applying space-based visibility, facets, sorting and pagination in a single query.
     #
@@ -64,18 +95,20 @@ module Searchable
       accessible_space_ids = nil
       inaccessible_space_ids = nil
 
-      if has_space && (space.nil? || space.default?)
-        inaccessible_space_ids = Space.where(is_private: true).pluck(:id)
+      if has_space && (space.nil? || space.default?) && !user&.is_admin? && name != 'Material' && name != 'Event'
+        inaccessible_spaces = Space.where(is_private: true)
+        if user
+          accessible_admin_spaces = user.space_roles.where(key: 'admin').select(:space_id)
+          inaccessible_spaces = inaccessible_spaces.where.not(id: accessible_admin_spaces)
+        end
+        inaccessible_space_ids = inaccessible_spaces.pluck(:id)
       end
 
-      filter_material_approval = name == 'Material' &&
-        TeSS::Config.feature['material_under_admin_approval'] &&
-        !user_can_curate_unapproved_in_space?(user, space)
-      filter_event_approval = name == 'Event' &&
-        TeSS::Config.feature['event_under_admin_approval'] &&
-        !user_can_curate_unapproved_in_space?(user, space)
+      model = self
+      include_disabled = (selected_facets['include_disabled'] || selected_facets[:include_disabled]).to_s == 'true'
 
       search(include: includes) do
+        model.filter_resource_visibility(self, user, include_disabled: include_disabled)
         if has_space
           if space && !space.default?
             with(:space_id, space.id)
@@ -154,16 +187,9 @@ module Searchable
           end
         end
 
-        if filter_material_approval
+        if name == 'Source' && !user_can_curate_unapproved_in_space?(user, space)
           any_of do
-            with(:approval_status, I18n.t('materials.approval_status.approved'))
-            with(:user_id, user.id) if user.present?
-          end
-        end
-
-        if filter_event_approval
-          any_of do
-            with(:approval_status, I18n.t('events.approval_status.approved'))
+            with(:approval_status, I18n.t('sources.approval_status.approved'))
             with(:user_id, user.id) if user.present?
           end
         end

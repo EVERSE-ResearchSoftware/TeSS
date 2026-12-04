@@ -12,7 +12,15 @@ class SearchController < ApplicationController
     if TeSS::Config.solr_enabled
       search_models.each do |model_name|
         model = model_name.constantize
+        private_provider_space_ids = if model == ContentProvider
+                                      spaces = Space.where(is_private: true)
+                                      spaces = spaces.where.not(id: current_space.id) unless current_space.default?
+                                      spaces.pluck(:id)
+                                    end
         @results[model_name.underscore.pluralize.to_sym] = Sunspot.search(model) do
+          model.filter_resource_visibility(self, current_user) if model == Material || model == Event
+          without(:space_id, private_provider_space_ids) if private_provider_space_ids.present?
+
           if Facets.applicable?(:across_all_spaces, model)
             Facets.across_all_spaces(self, false, current_user)
           end

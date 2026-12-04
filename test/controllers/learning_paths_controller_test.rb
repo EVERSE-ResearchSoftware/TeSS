@@ -593,4 +593,24 @@ class LearningPathsControllerTest < ActionController::TestCase
     assert_select '.btn[data-target="#collaborators-modal"]', text: 'Maintainers'
     assert_select '#collaborators-modal .modal-header h4', text: 'Maintainers'
   end
+
+  test 'learning path material badges count only visible topic materials' do
+    @learning_path.topic_links.destroy_all
+    topic = learning_path_topics(:empty_topic)
+    topic.materials << materials(:approved_material)
+    topic.materials << materials(:requested_material)
+    @learning_path.topics << topic
+
+    with_settings(feature: { material_under_admin_approval: true }) do
+      get :index
+      assert_response :success
+      assert_select 'li.masonry-brick', text: /#{@learning_path.title}/ do
+        assert_select '.label', text: '1 materials'
+      end
+      get :show, params: { id: @learning_path }
+      assert_response :success
+      assert_select '.learning-path-topic-title .label', text: /1 material/
+      assert_select 'a[href=?]', material_path(materials(:requested_material)), count: 0
+    end
+  end
 end

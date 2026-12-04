@@ -52,7 +52,12 @@ module SearchableIndex
       @index_resources = @search_results.results
       instance_variable_set("@#{controller_name}_results", @search_results) # e.g. @nodes_results
     else
-      @index_resources = policy_scope(@model).paginate(page: @page)
+      resources = if @model == Material || @model == Event
+                    view_context.visible_resources(@model.all)
+                  else
+                    policy_scope(@model)
+                  end
+      @index_resources = resources.paginate(page: page_param, per_page: per_page_param.presence || @model.per_page)
     end
 
     instance_variable_set("@#{controller_name}", @index_resources) # e.g. @nodes
@@ -103,7 +108,7 @@ module SearchableIndex
     else
       facets = {}
       available_facets = {}
-      total = @index_resources.count
+      total = @index_resources.total_entries
     end
 
 

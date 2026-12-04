@@ -104,4 +104,77 @@ class SearchControllerTest < ActionController::TestCase
       end
     end
   end
+
+  test 'global provider search excludes other private spaces' do
+    constraints = []
+    search_scope = Object.new
+    search_scope.define_singleton_method(:without) do |field, value|
+      constraints << [field, value]
+    end
+    search_scope.define_singleton_method(:with) { |*| }
+    search_scope.define_singleton_method(:fulltext) { |*| }
+    search_scope.define_singleton_method(:paginate) { |*| }
+    search_scope.define_singleton_method(:current_user) { nil }
+    search_scope.define_singleton_method(:search_params) { 'provider' }
+    search_method = lambda do |model, &block|
+      search_scope.instance_eval(&block) if model == ContentProvider
+      MockSearch.new([])
+    end
+
+    with_settings(solr_enabled: true) do
+      Sunspot.stub(:search, search_method) do
+        get :index, params: { q: 'provider' }
+        assert_response :success
+        assert_includes constraints, [:space_id, [spaces(:private_space).id]]
+      end
+    end
+  end
+
+  test 'global resource searches apply approval and disabled filters before counting' do
+    [Material, Event].each do |model|
+      Sunspot.setup(model) do
+        text :title
+        string :approval_status
+        integer :user_id
+        integer :space_id
+        boolean :visible
+        boolean :failing
+        boolean :shadowbanned
+        boolean :unverified
+        time :end if model == Event
+      end
+    end
+    queries = {}
+    search_method = lambda do |model, &block|
+      queries[model] = Sunspot.new_search(model, &block).query.to_params if [Material, Event].include?(model)
+      MockSearch.new([])
+    end
+
+    with_settings(solr_enabled: true, feature: {
+      material_under_admin_approval: true, event_under_admin_approval: true
+    }) do
+      [nil, users(:another_regular_user), users(:regular_user), users(:curator), users(:admin)].each do |viewer|
+        sign_in viewer if viewer
+        Sunspot.stub(:search, search_method) { get :index, params: { q: 'training' } }
+        assert_response :success
+        [Material, Event].each do |model|
+          filters = queries.fetch(model).fetch(:fq).join(' ')
+          assert_includes filters, 'visible_b:true'
+          if viewer&.is_admin?
+            refute_includes filters, 'approval_status_s'
+          else
+            assert_includes filters, 'approval_status_s:Approved'
+            assert_includes filters, "user_id_i:#{viewer.id}" if viewer
+          end
+        end
+        sign_out viewer if viewer
+      end
+      with_settings(feature: { material_under_admin_approval: false, event_under_admin_approval: false }) do
+        Sunspot.stub(:search, search_method) { get :index, params: { q: 'training' } }
+        [Material, Event].each do |model|
+          refute_includes queries.fetch(model).fetch(:fq).join(' '), 'approval_status_s'
+        end
+      end
+    end
+  end
 end

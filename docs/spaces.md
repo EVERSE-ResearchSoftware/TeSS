@@ -6,6 +6,17 @@ A multi-space enabled TeSS will set the current space based on the Host header o
 There is the possibility to make a space private. That means the resources from this space are not accessible from outside the space - and so not visible in the main catalogue even with the toggle to see resources from all spaces.
 The private space access is controlled by a group system: a user needs to be in at least one of the defined list of groups of the space. That means that to create a private space you need to already have existing groups.
 
+Content providers inherit the current space when registered. Providers registered in a private space are only listed and accessible on that space's host, including the home-page provider grid/carousel and JSON API. Public providers remain accessible across spaces. Provider pages filter their associated materials, events, and sources so private-space content is not exposed through a public provider.
+
+Existing content providers remain public after the migration. To explicitly assign an existing provider to a private space, use the Rails console:
+
+```ruby
+provider = ContentProvider.find(provider_id)
+provider.update!(space: Space.find(private_space_id))
+```
+
+This changes the provider's space, not the spaces of its existing sources or resources. Sources created inside the private space inherit that space, and automated ingestion uses the source's space for imported materials and events. After deploying the migration or assigning an existing provider, reindex providers with `RAILS_ENV=production bundle exec rake tess:reindex[ContentProvider]` so Solr reflects their space.
+
 If a private space is destroyed, every resource in it is destroyed too.
 If a public space is destroyed, all resources are nullified (except space_roles which are destroyed).
 

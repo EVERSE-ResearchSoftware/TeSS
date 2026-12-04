@@ -369,6 +369,63 @@ class StaticControllerTest < ActionController::TestCase
     end
   end
 
+  test 'material counter only counts materials visible to the current user' do
+    user = users(:another_regular_user)
+    sign_in user
+
+    with_settings(feature: { material_under_admin_approval: true },
+                  site: { home_page: { counters: true } }) do
+      visible_materials = MaterialPolicy::Scope.new(
+        Struct.new(:user, :request).new(user, nil),
+        Space.current_space.materials
+      ).resolve
+
+      get :home
+
+      assert_select ".resource-counter a[href=?] .resource-counter-number",
+                    materials_path, text: visible_materials.count.to_s
+      refute_includes visible_materials, materials(:requested_material)
+    end
+  end
+
+  test 'event counter only counts events visible to the current user' do
+    user = users(:another_regular_user)
+    sign_in user
+
+    with_settings(feature: { event_under_admin_approval: true },
+                  site: { home_page: { counters: true } }) do
+      visible_event = events(:two)
+      visible_event.update_columns(
+        start: Time.zone.now + 1.week,
+        end: Time.zone.now + 1.week + 1.hour,
+        approval_status: Event::APPROVAL_STATUS_CODES[:approved],
+        space_id: nil
+      )
+      requested_event = events(:one)
+      requested_event.update_columns(
+        start: Time.zone.now + 1.week,
+        end: Time.zone.now + 1.week + 1.hour,
+        approval_status: Event::APPROVAL_STATUS_CODES[:requested],
+        space_id: nil
+      )
+
+      event_scope = Space.current_space.events
+                         .where.not(end: nil)
+                         .where('events.end > ?', Time.zone.now)
+      visible_events = EventPolicy::Scope.new(
+        Struct.new(:user, :request).new(user, nil),
+        event_scope
+      ).resolve
+
+      get :home
+
+      assert_select ".resource-counter a[href=?] .resource-counter-number",
+                    events_path, text: visible_events.count.to_s
+      assert_includes visible_events, visible_event
+      refute_includes visible_events, requested_event
+    end
+  end
+
   test 'should show provider grid' do
     mock_images
     ContentProvider.destroy_all
@@ -858,5 +915,41 @@ class StaticControllerTest < ActionController::TestCase
   test 'shows regular title in head when in default space' do
     get :home
     assert_select 'head title', text: 'TeSS Test Instance'
+  end
+
+  test 'home provider grid and configured carousel exclude providers from other private spaces' do
+    mock_images
+    provider = content_providers(:goblet)
+    provider.update!(space: spaces(:private_space))
+    provider.update_column(:image_file_size, 100)
+
+    with_settings(site: { home_page: { provider_carousel: true, provider_grid: true, featured_providers: [provider.id] } }) do
+      get :home
+      assert_response :success
+      refute_includes assigns(:content_providers), provider
+      assert_select 'a[href=?]', content_provider_path(provider), count: 0
+
+      spaces(:private_space).groups << groups(:one)
+      groups(:one).users << users(:regular_user)
+      sign_in users(:regular_user)
+      with_host(spaces(:private_space).host) do
+        get :home
+        assert_response :success
+        assert_includes assigns(:content_providers), provider
+      end
+    end
+  end
+
+  test 'home counts exclude disabled materials and events even for administrators' do
+    sign_in users(:admin)
+    Material.update_all(visible: false)
+    Event.update_all(visible: false)
+    with_settings(site: { home_page: { counters: true } }) do
+      get :home
+      assert_response :success
+      assert_equal 0, assigns(:count_strings)['materials']
+      assert_equal 0, assigns(:count_strings)['events']
+      assert_equal 0, assigns(:count_strings)['last_month_events']
+    end
   end
 end

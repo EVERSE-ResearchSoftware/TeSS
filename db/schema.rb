@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_15_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -144,12 +144,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_29_120000) do
     t.string "keywords", default: [], array: true
     t.integer "node_id"
     t.string "slug"
+    t.bigint "space_id"
     t.text "title"
     t.datetime "updated_at", null: false
     t.text "url"
     t.integer "user_id"
     t.index ["node_id"], name: "index_content_providers_on_node_id"
     t.index ["slug"], name: "index_content_providers_on_slug", unique: true
+    t.index ["space_id"], name: "index_content_providers_on_space_id"
     t.index ["user_id"], name: "index_content_providers_on_user_id"
   end
 
@@ -714,6 +716,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_29_120000) do
   add_foreign_key "collections", "spaces"
   add_foreign_key "collections", "users"
   add_foreign_key "content_providers", "nodes"
+  add_foreign_key "content_providers", "spaces"
   add_foreign_key "content_providers", "users"
   add_foreign_key "event_materials", "events"
   add_foreign_key "event_materials", "materials"

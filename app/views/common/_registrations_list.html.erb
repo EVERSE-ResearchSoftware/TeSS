@@ -3,12 +3,13 @@
   List of registrations in <%= TeSS::Config.site['title_short'] %>
 </h3>
 <div class="my-3">
-  <% materials = user.materials.in_current_space.limit(resource_limit) %>
-  <% materials_count =  user.materials.in_current_space.count %>
-  <% upcoming_events = user.events.in_current_space.not_finished %>
-  <% past_events = user.events.in_current_space.finished %>
+  <% visible_materials = visible_resources(user.materials.in_current_space) %>
+  <% materials = visible_materials.limit(resource_limit) %>
+  <% materials_count = visible_materials.count %>
+  <% e = visible_resources(user.events.in_current_space.from_verified_users) %>
+  <% upcoming_events = e.not_finished %>
+  <% past_events = e.finished %>
   <% events = upcoming_events.limit(resource_limit) %>
-  <% e = user.events.in_current_space.from_verified_users.not_disabled %>
   <% events_count = e.count %>
   <% not_finished_events_count = e.not_finished.count %>
   <% workflows = user.workflows.in_current_space.visible_by(current_user).limit(resource_limit) %>

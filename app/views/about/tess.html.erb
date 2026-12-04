@@ -72,7 +72,7 @@
           <div class="col-lg-10 col-lg-pull-2 about-resource">
             <p><%== t 'about.events' %></p>
 
-            <p><%== t('about.collect_events', site_name: current_space.title, count: Event.distinct.count(:content_provider_id), nominatim: t('about.nominatim'))  %></p>
+            <p><%== t('about.collect_events', site_name: current_space.title, count: visible_resources(Event.in_current_space).distinct.count(:content_provider_id), nominatim: t('about.nominatim'))  %></p>
 
             <br/>
 

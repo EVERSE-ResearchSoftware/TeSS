@@ -129,6 +129,37 @@ class ContentProviderTest < ActiveSupport::TestCase
       assert_includes materials, materials(:good_material)
     end
   end
+
+  test 'private providers are excluded from public scopes and editable selections' do
+    provider = content_providers(:goblet)
+    provider.update!(space: spaces(:private_space))
+
+    refute_includes ContentProvider.visible_in_space, provider
+    refute_includes users(:admin).get_editable_providers, provider
+
+    Space.with_current_space(spaces(:private_space)) do
+      assert_includes ContentProvider.visible_in_space, provider
+      assert_includes users(:admin).get_editable_providers, provider
+    end
+  end
+
+  test 'destroying a public space detaches its providers' do
+    provider = content_providers(:goblet)
+    provider.update!(space: spaces(:plants))
+
+    spaces(:plants).destroy!
+
+    assert_nil provider.reload.space_id
+  end
+
+  test 'destroying a private space destroys its providers' do
+    provider = content_providers(:goblet)
+    provider.update!(space: spaces(:private_space))
+
+    spaces(:private_space).destroy!
+
+    refute ContentProvider.exists?(provider.id)
+  end
 end
 
 class ContentProvidersWithBrokenScrapersTest < ActiveSupport::TestCase

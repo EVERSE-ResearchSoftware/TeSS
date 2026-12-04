@@ -1,6 +1,9 @@
 <div class="panel panel-default curate-resource" id="<%= dom_id(resource) %>">
   <div class="panel-heading">
-    <span class="label label-default"><%= resource.class.model_name.human %></span>
+    <span class="label label-default">
+      <%= resource_type_icon(resource.class.model_name.human) %> <%= resource.class.model_name.human %>
+    </span>
+    &nbsp;
     <strong><%= link_to resource.title, resource, target: '_blank' %></strong>
 
     <%= respond_to?("#{resource.model_name.singular}_approval_badge") ? 
@@ -37,8 +40,11 @@
           <% if resource.user %>
             by <%= link_to resource.user.username, resource.user, target: '_blank' %>
           <% end %>
-          <% if resource.respond_to?(:content_provider) && resource.content_provider %>
+          <% if TeSS::Config.feature['sources'] && resource.respond_to?(:content_provider) && resource.content_provider %>
             | Provider: <%= link_to resource.content_provider.title, resource.content_provider, target: '_blank' %>
+            <% if resource.respond_to?(:last_scraped_by_source) && resource.last_scraped_by_source %>
+              | Source: <%= link_to resource.last_scraped_by_source.url.presence || "Source ##{resource.last_scraped_by_source.id}", resource.last_scraped_by_source, target: '_blank' %>
+            <% end %>
           <% end %>
           <% if resource.respond_to?(:space) && resource.space %>
             | 
@@ -47,8 +53,6 @@
               Private 
             <% end %>
             Space: <%= link_to resource.space.title, space_path(resource.space), target: '_blank' %>
-          <% else %>
-            | Space: Default
           <% end %>
         </p>
 

@@ -175,6 +175,21 @@ class ApplicationPolicy
         scope.where(space_id: admin_space_ids)
       end
     end
+
+    # Space IDs accessible under #shown?, including private-space administrators.
+    def self.accessible_space_ids(user)
+      return Space.pluck(:id) if user&.is_admin?
+
+      spaces = Space.where(is_private: [false, nil])
+      if user
+        spaces = spaces.or(Space.where(id: user.space_roles.where(key: 'admin').select(:space_id)))
+        current_space = Space.current_space
+        if current_space && !current_space.default? && user.groups.where(id: current_space.groups).exists?
+          spaces = spaces.or(Space.where(id: current_space.id))
+        end
+      end
+      spaces.pluck(:id)
+    end
   end
 
   private

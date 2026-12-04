@@ -16,14 +16,15 @@
     </div>
     <div class="my-3">
       <% resource_limit = 30 %>
-      <% content_providers = @node.content_providers.from_verified_users.limit(resource_limit) %>
-      <% content_providers_count = @node.content_providers.from_verified_users.count %>
-      <% materials = @node.related_materials.in_current_space.from_verified_users.limit(resource_limit) %>
-      <% materials_count =  @node.related_materials.in_current_space.from_verified_users.count %>
-      <% upcoming_events = @node.related_events.in_current_space.from_verified_users.not_finished %>
-      <% past_events = @node.related_events.in_current_space.from_verified_users.finished %>
+      <% content_providers = @node.content_providers.visible_in_space.from_verified_users.limit(resource_limit) %>
+      <% content_providers_count = @node.content_providers.visible_in_space.from_verified_users.count %>
+      <% visible_materials = visible_resources(@node.related_materials.in_current_space.from_verified_users) %>
+      <% materials = visible_materials.limit(resource_limit) %>
+      <% materials_count = visible_materials.count %>
+      <% e = visible_resources(@node.related_events.in_current_space.from_verified_users) %>
+      <% upcoming_events = e.not_finished %>
+      <% past_events = e.finished %>
       <% events = upcoming_events.limit(resource_limit) %>
-      <% e = @node.events.in_current_space.from_verified_users.not_disabled %>
       <% events_count = e.count %>
       <% not_finished_events_count = e.not_finished.count %>
       <% activator = tab_activator %>

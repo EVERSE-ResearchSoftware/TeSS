@@ -717,7 +717,7 @@ class MaterialsControllerTest < ActionController::TestCase
   test 'should display filters on index' do
     get :index
     assert_select 'h4.nav-heading', text: /Content provider/, count: 0
-    assert_select 'li.masonry-brick', count: Material.count
+    assert_select 'li.masonry-brick', count: @controller.view_context.visible_resource_count(Material.all)
   end
 
   test 'should create new material through API' do
@@ -1913,6 +1913,26 @@ class MaterialsControllerTest < ActionController::TestCase
       end
       assert_response :found
       assert_equal :not_approved, @material.reload.approval_status
+    end
+  end
+
+  test 'database listing and count endpoint exclude inaccessible approved materials' do
+    Material.update_all(visible: false)
+    materials(:approved_material).update_columns(visible: true, space_id: nil)
+    materials(:requested_private_material).update_columns(visible: true, approval_status: 2)
+
+    with_settings(solr_enabled: false, feature: { material_under_admin_approval: true }) do
+      get :index
+      assert_response :success
+      assert_equal [materials(:approved_material)], assigns(:materials).to_a
+      get :count, params: { format: :json }
+      assert_response :success
+      assert_equal 1, JSON.parse(response.body)['count']
+      get :index, params: { page: 2, per_page: 1, format: :json_api }
+      assert_response :success
+      result = JSON.parse(response.body)
+      assert_equal 1, result['meta']['results-count']
+      assert_empty result['data']
     end
   end
 end

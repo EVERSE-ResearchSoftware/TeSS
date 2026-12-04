@@ -73,4 +73,20 @@ class StarsControllerTest < ActionController::TestCase
     assert_select '#materials div.search-results-count', text: '1 Material', count: 1
     assert_select '#materials li.masonry-brick a.link-overlay[href=?]', material_path(material), count: 1
   end
+
+  test 'starred resource totals omit resources no longer visible to the viewer' do
+    user = users(:another_regular_user)
+    user.stars.destroy_all
+    user.stars.create!(resource: materials(:approved_material))
+    user.stars.create!(resource: materials(:requested_material))
+    user.stars.create!(resource: materials(:requested_private_material))
+    sign_in user
+
+    with_settings(feature: { material_under_admin_approval: true }) do
+      get :index
+      assert_response :success
+      assert_select '#materials .search-results-count', text: '1 Material'
+      assert_select 'a[href=?]', material_path(materials(:requested_material)), count: 0
+    end
+  end
 end

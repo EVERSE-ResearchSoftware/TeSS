@@ -1999,4 +1999,24 @@ end
       assert_equal :not_approved, @event.reload.approval_status
     end
   end
+
+  test 'database event listing and count endpoint exclude inaccessible approved events' do
+    Event.update_all(visible: false)
+    events(:one).update_columns(visible: true, approval_status: 2, space_id: nil)
+    events(:two).update_columns(visible: true, approval_status: 2, space_id: spaces(:private_space).id)
+
+    with_settings(solr_enabled: false, feature: { event_under_admin_approval: true }) do
+      get :index
+      assert_response :success
+      assert_equal [events(:one)], assigns(:events).to_a
+      get :count, params: { format: :json }
+      assert_response :success
+      assert_equal 1, JSON.parse(response.body)['count']
+      get :index, params: { page: 2, per_page: 1, format: :json_api }
+      assert_response :success
+      result = JSON.parse(response.body)
+      assert_equal 1, result['meta']['results-count']
+      assert_empty result['data']
+    end
+  end
 end

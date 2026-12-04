@@ -426,7 +426,7 @@ class UsersControllerTest < ActionController::TestCase
     end
     # Tabs
     assert_select 'a[data-toggle="tab"]', text: "Events (#{@user.events.not_finished.count})"
-    assert_select 'a[data-toggle="tab"]', text: "Materials (#{@user.materials.count})"
+    assert_select 'a[data-toggle="tab"]', text: "Materials (#{@controller.view_context.visible_resource_count(@user.materials)})"
     assert_select 'a[data-toggle="tab"]', text: "Collections (#{@user.collections.count})"
     assert_select 'a[data-toggle="tab"]', text: "Workflows (#{@user.workflows.count})"
 
@@ -636,6 +636,18 @@ class UsersControllerTest < ActionController::TestCase
       assert_response :success
       assert_select '#sidebar button', text: 'Authenticate your ORCID', count: 0
       assert_select '#sidebar button', text: 'Link your ORCID', count: 0
+    end
+  end
+
+  test 'registration totals and summaries omit another users unapproved resources' do
+    owner = users(:regular_user)
+    owner.materials.where.not(id: [materials(:approved_material), materials(:requested_material)])
+         .update_all(user_id: users(:admin).id)
+    with_settings(feature: { material_under_admin_approval: true }) do
+      get :show, params: { id: owner }
+      assert_response :success
+      assert_select '#materials .search-results-count', text: 'Showing 1 material'
+      assert_select 'a[href=?]', material_path(materials(:requested_material)), count: 0
     end
   end
 end

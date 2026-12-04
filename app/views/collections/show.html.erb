@@ -27,9 +27,9 @@
     </div>
     <div class="my-3">
       <% materials = @collection.material_items %>
-      <% materials_count = materials.count %>
+      <% materials_count = visible_resource_count(@collection.materials.in_current_space) %>
+      <% e = visible_resources(@collection.events.in_current_space.from_verified_users) %>
       <% event_items = @collection.event_items %>
-      <% e = @collection.events.from_verified_users.not_disabled %>
       <% events_count = e.count %>
       <% not_finished_events_count = e.not_finished.count %>
       <% activator = tab_activator %>

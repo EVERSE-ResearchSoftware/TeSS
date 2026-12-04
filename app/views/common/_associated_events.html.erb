@@ -2,11 +2,17 @@
 <% active ||= false %>
 <% view_all_link ||= nil %>
 <% inc_expired_link ||= nil %>
-<% shown_count ||= resources.count%>
-<% total_count ||= resources.count %>
 <% past_count ||= 0 %>
 <% limit ||= 30 %>
 <% model ||= Event %>
+<% if resources.klass == Event %>
+  <% resources = visible_resources(resources) %>
+<% else %>
+  <% resources = visible_resource_items(resources, Event) %>
+<% end %>
+<% total_count ||= resources.count %>
+<% resources = resources.limit(limit) if limit %>
+<% shown_count ||= resources.klass == Event ? resources.count : resources.where(resource_id: Event.select(:id)).count %>
 <% name ||= model.model_name.human.singularize.downcase %>
 <% id ||= model.model_name.plural %>
 <% active = activator.check_pane(id) if activator %>
