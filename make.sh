@@ -41,7 +41,6 @@ copy_secrets() {
   cp "config/secrets/${BUILD}/.env" .env
   cp "config/secrets/${BUILD}/secrets.yml" config/secrets.yml
   cp "config/secrets/${BUILD}/tess.yml" config/tess.yml
-  cp "config/secrets/${BUILD}/custom.en.yml" config/locales/overrides/custom.en.yml 2>/dev/null || true
 }
 
 # ------------------------------------------------------------------------------
@@ -101,6 +100,8 @@ local_env() {
   docker compose run --remove-orphans app yarn install
   echo -e "${GREEN}[MAKE] Ready to build${NC}"
   docker compose up -d --build
+  docker exec -it tess-app bundle exec rake tmp:clear
+  docker exec -it tess-app bundle exec rake assets:precompile 
 }
 
 test() {
