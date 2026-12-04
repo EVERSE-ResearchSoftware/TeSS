@@ -113,7 +113,9 @@ test() {
 
 restart_app() {
   echo -e "${YELLOW}[MAKE] Restarting app...${NC}"
+  docker exec -it tess-app bundle exec rake tmp:clear
   docker compose restart app
+  docker exec -it tess-app bundle exec rake assets:precompile 
 }
 
 clean_env() {
