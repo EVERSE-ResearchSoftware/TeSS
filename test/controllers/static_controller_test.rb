@@ -388,7 +388,7 @@ class StaticControllerTest < ActionController::TestCase
   end
 
   test 'should show community banner if matching community for country' do
-    Locator.instance.stub(:lookup, { 'country' => { 'iso_code' => 'GB', 'names' => { 'en' => 'United Kingdom' } } }) do
+    with_country({ 'iso_code' => 'GB', 'names' => { 'en' => 'United Kingdom' } }) do
       with_settings({ site: { home_page: { communities: true } } }) do
         get :home
         assert_response :success
@@ -398,7 +398,7 @@ class StaticControllerTest < ActionController::TestCase
   end
 
   test 'should not show community banner if no matching community for country' do
-    Locator.instance.stub(:lookup, { 'country' => { 'iso_code' => 'SE', 'names' => { 'en' => 'Sweden' } } }) do
+    with_country({ 'iso_code' => 'SE', 'names' => { 'en' => 'Sweden' } }) do
       with_settings({ site: { home_page: { communities: true } } }) do
         get :home
         assert_response :success
@@ -408,7 +408,7 @@ class StaticControllerTest < ActionController::TestCase
   end
 
   test 'should not show community banner if feature disabled' do
-    Locator.instance.stub(:lookup, { 'country' => { 'iso_code' => 'GB', 'names' => { 'en' => 'United Kingdom' } } }) do
+    with_country({ 'iso_code' => 'GB', 'names' => { 'en' => 'United Kingdom' } }) do
       with_settings({ site: { home_page: { communities: false } } }) do
         get :home
         assert_response :success
@@ -419,13 +419,13 @@ class StaticControllerTest < ActionController::TestCase
 
   test 'should not show registration button if disabled for country' do
     with_settings({ blocked_countries: ['gb'] }) do
-      Locator.instance.stub(:lookup, { 'country' => { 'iso_code' => 'GB' } }) do
+      with_country({ 'iso_code' => 'GB' }) do
         get :home
         assert_response :success
         assert_select '.dropdown-item a', text: 'Register', count: 0
       end
 
-      Locator.instance.stub(:lookup, { 'country' => { 'iso_code' => 'FR' } }) do
+      with_country({ 'iso_code' => 'FR' }) do
         get :home
         assert_response :success
         assert_select '.dropdown-item a', text: 'Register', count: 1
