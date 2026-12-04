@@ -77,6 +77,17 @@ const Index = {
     }
 }
 
+function updateCuratorFloatingActionsPosition() {
+    if (!document.querySelector('.curator-floating-actions')) return;
+
+    const cookieBanner = document.getElementById('cookie-banner');
+    const bannerHeight = cookieBanner ? Math.ceil(cookieBanner.getBoundingClientRect().height) : 0;
+    document.documentElement.style.setProperty('--curator-cookie-banner-offset', `${bannerHeight}px`);
+}
+
+window.addEventListener('resize', updateCuratorFloatingActionsPosition);
+document.addEventListener('turbolinks:load', updateCuratorFloatingActionsPosition);
+
 // Perform an ajax request to load the calendar and replace the contents
 window.loadCalendar = function(url) {
     $.ajax(url, { dataType: 'script', cache: true }); // Is loaded automatically.

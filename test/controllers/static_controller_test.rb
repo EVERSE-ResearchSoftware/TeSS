@@ -8,6 +8,34 @@ class StaticControllerTest < ActionController::TestCase
     assert_response :success
   end
 
+  test 'shows APICURON registration notice for signed-in users with waiting reports only' do
+    user = users(:regular_user)
+    user.profile.update_column(:apicuron_authenticated, false)
+    activity = materials(:approved_material).apicuron_reports.create!(
+      participant: user, activity_term: 'register_material', occurred_at: Time.current,
+      approved_at: Time.current, awaiting_apicuron_authentication: true,
+      report: { activity_term: 'register_material', curator_orcid: user.profile.orcid }
+    )
+    sign_in user
+
+    with_apicuron_settings(apicuron: { enabled: true }) do
+      get :home
+      assert_response :success
+      assert_select '.apicuron-authentication-notice',
+                    text: /You have 1 activity on .+ waiting to be credited on your ORCID/
+      assert_select '.apicuron-authentication-notice a[href="https://apicuron.org/"]',
+                    text: 'Visit APICURON'
+
+      sign_out user
+      user.profile.update_column(:apicuron_authenticated, true)
+      sign_in User.find(user.id)
+      get :home
+      assert_select '.apicuron-authentication-notice', count: 0
+    end
+  ensure
+    activity&.destroy!
+  end
+
   test 'should show tabs for enabled features' do
     features = { 'events': true,
                  'materials': true,

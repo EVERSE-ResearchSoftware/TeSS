@@ -194,6 +194,13 @@ module Searchable
           end
         end
 
+        if name == 'Source' && !user_can_curate_unapproved_in_space?(user, space)
+          any_of do
+            with(:approval_status, I18n.t('sources.approval_status.approved'))
+            with(:user_id, user.id) if user.present?
+          end
+        end
+
         facet_fields.each do |ff|
           facet ff, exclude: active_facets[ff]
         end

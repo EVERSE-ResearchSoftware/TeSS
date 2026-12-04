@@ -5,6 +5,10 @@ class Profile < ApplicationRecord
 
   auto_strip_attributes :firstname, :surname, :website, squish: false
   belongs_to :user, inverse_of: :profile
+  has_many :apicuron_reports, as: :resource, inverse_of: :resource
+  before_save :set_trainer_registration_time
+  before_save :unauthenticate_orcid_if_changed
+  after_save { ApicuronReport.safely(self) { record_apicuron_trainer_activity } }
 
   validates :firstname, :surname, :description, presence: true, if: :public?
   validates :website, url: true, http_url: { allow_inaccessible: true }, allow_blank: true
@@ -49,7 +53,8 @@ class Profile < ApplicationRecord
     existing = Profile.where(orcid: orcid, orcid_authenticated: true)
     self.orcid = orcid
     self.orcid_authenticated = true
-    out = self.save
+    @authenticating_orcid = true
+    out = save
 
     if out
       existing.each do |profile|
@@ -60,6 +65,8 @@ class Profile < ApplicationRecord
     end
 
     out
+  ensure
+    @authenticating_orcid = false
   end
 
   def self.visible
@@ -79,6 +86,15 @@ class Profile < ApplicationRecord
     q.order(firstname: :asc, surname: :asc, orcid: :asc)
   end
 
+  def record_apicuron_trainer_activity
+    return unless public? && ApicuronReport.activity_enabled?('register_as_a_trainer')
+
+    timestamp = trainer_registered_at || created_at
+    entity_uri = "#{TeSS::Config.base_url.chomp('/')}#{Rails.application.routes.url_helpers.trainer_path(self)}"
+    ApicuronReport.record_activity(resource: self, participant: user, activity_term: 'register_as_a_trainer',
+                                  timestamp: timestamp, entity_uri: entity_uri, approved: true)
+  end
+
   private
 
   def check_public
@@ -94,5 +110,15 @@ class Profile < ApplicationRecord
   def reindex_trainer
     return unless TeSS::Config.solr_enabled
     becomes(Trainer).solr_index
+  end
+
+  def set_trainer_registration_time
+    return unless public?
+
+    self.trainer_registered_at ||= persisted? && public_in_database ? created_at : Time.current
+  end
+
+  def unauthenticate_orcid_if_changed
+    self.orcid_authenticated = false if orcid_authenticated? && will_save_change_to_orcid? && !@authenticating_orcid
   end
 end

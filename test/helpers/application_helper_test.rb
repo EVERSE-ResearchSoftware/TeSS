@@ -46,8 +46,47 @@ class ApplicationHelperTest < ActionView::TestCase
     assert_match /fa-exclamation-circle/, expected_result
   end
 
+  test 'APICURON status icons distinguish awaiting and credited material activities' do
+    material = materials(:good_material)
+    user = users(:regular_user)
+    material.update_column(:user_id, user.id)
+    user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
+    @test_current_user = user
+
+    with_apicuron_settings(apicuron: { enabled: true }) do
+      assert_nil apicuron_awaiting_icon(material)
+      assert_nil apicuron_credited_icon(material)
+
+      activity = material.apicuron_reports.create!(
+        participant: user, activity_term: 'register_material', occurred_at: Time.current,
+        approved_at: Time.current,
+        report: { activity_term: 'register_material', curator_orcid: user.profile.orcid }
+      )
+
+      awaiting_icon = apicuron_awaiting_icon(material)
+      assert_includes awaiting_icon, 'fa-institution'
+      assert_includes awaiting_icon, 'fa-clock-o'
+      assert_includes awaiting_icon, 'position: relative'
+      assert_includes awaiting_icon, 'position: absolute; top: -0.2em; right: -0.2em'
+      assert_includes awaiting_icon, 'Activity awaiting to be sent in APICURON'
+      assert_nil apicuron_credited_icon(material)
+
+      @test_current_user = users(:another_regular_user)
+      assert_nil apicuron_awaiting_icon(material)
+      activity.update!(submitted_at: Time.current)
+      assert_nil apicuron_credited_icon(material)
+
+      @test_current_user = user
+      assert_nil apicuron_awaiting_icon(material)
+      credited_icon = apicuron_credited_icon(material)
+      assert_includes credited_icon, 'fa-institution'
+      assert_includes credited_icon, 'fa-check'
+      assert_includes credited_icon, 'Activity credited on your APICURON/ORCID profile'
+    end
+  end
+
   def current_user
-    users(:admin)
+    @test_current_user || users(:admin)
   end
 
   test "icon should be correct for event not scraped for a while" do

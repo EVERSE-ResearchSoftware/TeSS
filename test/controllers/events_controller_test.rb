@@ -24,7 +24,7 @@ class EventsControllerTest < ActionController::TestCase
     @mandatory_fields = { online: true, start: @event.start, end: @event.end, organizer: @event.organizer,
                           host_institutions: @event.host_institutions, timezone: @event.timezone,
                           contact: @event.contact, eligibility: @event.eligibility }
-end
+  end
 
   # Tests
   # INDEX, NEW, EDIT, CREATE, SHOW, BREADCRUMBS, TABS, API CHECKS
@@ -2017,6 +2017,35 @@ end
       result = JSON.parse(response.body)
       assert_equal 1, result['meta']['results-count']
       assert_empty result['data']
+    end
+  end
+
+  test 'JSON registration queues an APICURON event activity' do
+    user = users(:regular_user)
+    user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
+    sign_in user
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { event_under_admin_approval: true }) do
+      assert_difference('ApicuronReport.count', 1) do
+        post :create, params: { event: { title: 'APICURON API event', url: 'https://example.org/api-event' },
+                               format: :json }
+      end
+      assert_response :created
+      activity = assigns(:event).registration_apicuron_report
+      assert_equal 'register_event', activity.activity_term
+      assert_nil activity.approved_at
+      assert_not_requested :post, TeSS::Config.feature["apicuron"]['endpoint']
+    end
+  end
+
+  test 'administrators see successful APICURON reports on event pages' do
+    @event.user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
+    sign_in users(:admin)
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { event_under_admin_approval: true }) do
+      activity = @event.apicuron_report(activity_term: 'register_event', approved: true)
+      activity.update!(submitted_at: Time.current)
+      get :show, params: { id: @event.id }
+      assert_response :success
+      assert_select '.apicuron-submitted', text: /Report successfully submitted/
     end
   end
 end

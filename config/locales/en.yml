@@ -1,4 +1,53 @@
 en:
+  apicuron:
+    admin_only: 'Only site administrators can review APICURON activities.'
+    disabled: 'APICURON reporting is disabled.'
+    select_activities: 'Select at least one activity to validate.'
+    not_validatable: 'This activity is not eligible for validation or has already been validated.'
+    validated:
+      one: 'One activity validated for APICURON reporting.'
+      other: '%{count} activities validated for APICURON reporting.'
+    dashboard:
+      title: 'Curate APICURON activities'
+      filters: 'Filters'
+      description: 'Review %{site_name} activities and validate reports to send to APICURON.'
+      status: 'Report status'
+      activity: 'Activity term'
+      participant: 'Participant'
+      resource: 'Resource'
+      occurred_at: 'Activity time'
+      validation: 'Validated by site admin'
+      select: 'Select'
+      select_activity: 'Select activity %{id}'
+      deleted_user: 'Deleted user'
+      unavailable_resource: 'Resource unavailable'
+      reset_filters: 'Reset filters'
+      validate_selected: 'Validate selected activities'
+      confirm: 'Validate these activities for reporting to APICURON?'
+    filters:
+      all: 'All'
+      awaiting_validation: 'Awaiting admin validation'
+      awaiting_approval: 'Awaiting resource approval'
+      awaiting_apicuron_authentication: 'Awaiting APICURON account registration'
+      pending: 'Pending submission'
+      submitted: 'Submitted'
+      failed: 'Failed'
+    status:
+      eligible: 'Activity eligible upon resource approval'
+      ineligible: 'Activity not eligible for reporting'
+      awaiting_approval: 'Awaiting resource approval'
+      awaiting_validation: 'Awaiting site admin validation'
+      queued: 'Approved, queued for submission'
+      unrecorded: 'Eligible, awaiting backfill'
+      failed: 'Submission failed; pending retry'
+      submitted: 'Report successfully submitted'
+      awaiting_apicuron_authentication: 'Awaiting APICURON account registration'
+    authentication_notice:
+      one: 'You have %{count} activity on %{site_name} waiting to be credited on your ORCID profile. Register with APICURON to have this activity credited.'
+      other: 'You have %{count} activities on %{site_name} waiting to be credited on your ORCID profile. Register with APICURON to have these activities credited.'
+    authentication_notice_link: 'Visit APICURON'
+    status_line_html: '%{status}'
+    orcid_html: ' and shown in %{orcid}'
   features:
     enabled: Features enabled
     about:

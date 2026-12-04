@@ -17,6 +17,30 @@ class TrainersControllerTest < ActionController::TestCase
     assert_includes trainers, users(:trainer_user).profile
   end
 
+  test 'shows APICURON registration notice under the ORCID only to the trainer owner' do
+    @trainer.update_column(:apicuron_authenticated, false)
+    activity = @trainer.apicuron_reports.create!(
+      participant: @user, activity_term: 'register_as_a_trainer', occurred_at: Time.current,
+      approved_at: Time.current, awaiting_apicuron_authentication: true,
+      report: { activity_term: 'register_as_a_trainer', curator_orcid: @trainer.orcid }
+    )
+
+    with_apicuron_settings(apicuron: { enabled: true }) do
+      sign_in @user
+      get :show, params: { id: @trainer }
+      assert_response :success
+      assert_select '#content .url-wrap + .apicuron-authentication-notice',
+                    text: /You have 1 activity on .+ waiting to be credited on your ORCID/
+
+      sign_out @user
+      get :show, params: { id: @trainer }
+      assert_response :success
+      assert_select '.apicuron-authentication-notice', count: 0
+    end
+  ensure
+    activity&.destroy!
+  end
+
   test 'should show material and event in trainer page as bioschemas JSON-LD' do
     material = materials(:good_material)
     material.user_id = @user.id

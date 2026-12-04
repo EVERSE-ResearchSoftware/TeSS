@@ -172,6 +172,28 @@ default: &default
     controlled_vocabulary_vars: [] # available features: ['target_audience']
     material_under_admin_approval: false # this is the material curation, if true, a material needs to be approved by an admin to be online, if false, all registered materials are automatically public
     event_under_admin_approval: false # this is the event curation, if true, an event needs to be approved by an admin to be online, if false, all registered events are automatically public
+    apicuron: # credit and recognition framework that allows trainers to be credited for their training work directly in their ORCID
+      enabled: false
+      endpoint: https://apicuron.org/api/reports # APICURON endpoint (can be dev.apicuron)
+      resource_id: tess # resource id in APICURON
+      admin_must_validate_before_sending_report: true # if true, once a resource is curated and accepted, it becomes public, yet it must be validated by the admin to sent the report to APICURON
+      activity_terms:
+        register_material:
+          enabled: true # also requires material_under_admin_approval
+        register_event:
+          enabled: true # also requires event_under_admin_approval
+        register_as_a_trainer:
+          enabled: true
+        curated_by_accepting:
+          enabled: false # reserved; not implemented yet
+        curated_by_editing:
+          enabled: false # reserved; not implemented yet
+        register_through_source:
+          enabled: false # reserved; not implemented yet
+        has_authored:
+          enabled: false # reserved; not implemented yet
+        has_contributed:
+          enabled: false # reserved; not implemented yet
 
     # User login
     invitation: false

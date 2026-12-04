@@ -44,6 +44,9 @@
                   <strong>Approval status:</strong>
                   <%= resource_approval_badge(@material.approval_status) %>
                 </p>
+                <% if current_user&.is_admin? || (@material.respond_to?(:registration_apicuron_report) && @material&.registration_apicuron_report&.submitted_at != nil) %>
+                  <p><%= apicuron_report_status(@material) %></p>
+                <% end %>
 
                 <% if policy(@material).approve? && !@material.approved? %>
                   <%= link_to 'Approve', material_path(@material, material: { approval_status: 'approved' }),

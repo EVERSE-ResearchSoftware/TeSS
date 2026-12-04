@@ -164,6 +164,8 @@ Rails.application.routes.draw do
    get 'curate/materials' => 'curator#resources', defaults: { type: 'materials' }, as: :curate_materials
    get 'curate/events' => 'curator#resources', defaults: { type: 'events' }, as: :curate_events
   get 'curate/resources' => 'curator#resources', as: :curate_resources
+  get 'curate/apicuron' => 'apicuron#index', as: :curate_apicuron
+  post 'curate/apicuron/validate' => 'apicuron#validate_activities', as: :validate_curate_apicuron
   post '/curate/resources/bulk_approve', to: 'curator#bulk_approve', as: :bulk_approve_curate_resources
   get 'curate' => 'curator#index'
 

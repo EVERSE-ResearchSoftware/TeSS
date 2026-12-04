@@ -650,4 +650,16 @@ class UsersControllerTest < ActionController::TestCase
       assert_select 'a[href=?]', material_path(materials(:requested_material)), count: 0
     end
   end
+
+  test 'should unauthenticate orcid when updating the identifier' do
+    user = users(:trainer_user)
+    user.profile.update_columns(website: nil)
+    sign_in user
+    assert user.profile.orcid_authenticated
+
+    patch :update, params: { id: user, user: { profile_attributes: { orcid: '0000-0002-1694-233X' } } }
+
+    assert_redirected_to user_path(assigns(:user))
+    refute assigns(:user).profile.reload.orcid_authenticated
+  end
 end

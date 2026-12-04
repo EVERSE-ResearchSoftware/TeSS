@@ -53,6 +53,10 @@
                 <strong>Approval status:</strong>
                 <%= resource_approval_badge(@event.approval_status) %>
               </p>
+                <% if current_user&.is_admin? || (@event.respond_to?(:registration_apicuron_report) && @event&.registration_apicuron_report&.submitted_at != nil) %>
+                <p><%= apicuron_report_status(@event) %></p>
+              <% end %>
+              
 
               <% if policy(@event).approve? && !@event.approved? %>
                 <%= link_to 'Approve', event_path(@event, event: { approval_status: 'approved' }),

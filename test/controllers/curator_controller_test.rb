@@ -40,6 +40,30 @@ class CuratorControllerTest < ActionController::TestCase
     assert_select 'div.score', text: 'You have made 1 contribution'
   end
 
+  test 'resource dashboard does not include the separate APICURON activity review' do
+    @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
+      get :resources, params: { type: 'materials', status: 'requested' }
+      assert_response :success
+      assert_select '.apicuron-report-status', count: 0
+    end
+  end
+
+  test 'bulk approval readies one APICURON activity per eligible resource' do
+    @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
+      post :bulk_approve, params: { status: 'requested', type: 'materials', approve_action: 'approve' }
+      assert_response :redirect
+      activity = @requested_material.reload.registration_apicuron_report
+      assert activity.approved_at
+      assert_equal @user, activity.participant
+      assert_empty @private_material.reload.apicuron_reports
+      assert_no_difference('ApicuronReport.count') do
+        post :bulk_approve, params: { status: 'requested', type: 'materials', approve_action: 'approve' }
+      end
+    end
+  end
+
   test 'should get topic suggestions if admin' do
     sign_in users(:admin)
     e1 = add_topic_suggestions(events(:one), ['Genomics', 'Animals'])

@@ -76,4 +76,22 @@ module CuratorsHelper
       content_tag(:span, t("resources.approval_status.#{status}"), class: 'label label-success')
     end
   end
+
+  def apicuron_report_status(resource)
+    return unless ApicuronReport.enabled? && resource.respond_to?(:registration_apicuron_report)
+
+    report = resource.registration_apicuron_report
+    status = if report
+               report.delivery_status
+             elsif resource.registration_apicuron_eligible?
+               resource.approved? ? :unrecorded : :eligible
+             else
+               :ineligible
+             end
+    profile = resource.user&.profile
+    status_span = content_tag(:span, t("apicuron.status.#{status}"), class: "apicuron-report-status apicuron-#{status}")
+    image_tag('apicuron.png', height: 12, alt: 'APICURON') + ':  ' +
+      (profile ? t('apicuron.status_line_html', status: status_span) : status_span) +
+      (status == :submitted ? t('apicuron.orcid_html', orcid: orcid_link(profile)) : '')
+  end
 end

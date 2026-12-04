@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_10_15_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_10_19_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -71,6 +71,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_150000) do
     t.string "visitor_token"
     t.index ["user_id"], name: "index_ahoy_visits_on_user_id"
     t.index ["visit_token"], name: "index_ahoy_visits_on_visit_token", unique: true
+  end
+
+  create_table "apicuron_reports", force: :cascade do |t|
+    t.string "activity_term", null: false
+    t.datetime "approved_at"
+    t.boolean "awaiting_apicuron_authentication", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "last_attempted_at"
+    t.text "last_error"
+    t.datetime "occurred_at", null: false
+    t.bigint "participant_id"
+    t.jsonb "report", null: false
+    t.bigint "resource_id", null: false
+    t.string "resource_type", null: false
+    t.datetime "submitted_at"
+    t.datetime "updated_at", null: false
+    t.datetime "validated_at"
+    t.bigint "validated_by_id"
+    t.index ["participant_id"], name: "index_apicuron_reports_on_participant_id"
+    t.index ["resource_type", "resource_id", "activity_term", "participant_id", "occurred_at"], name: "index_apicuron_reports_on_activity", unique: true
+    t.index ["resource_type", "resource_id"], name: "index_apicuron_reports_on_resource"
+    t.index ["submitted_at"], name: "index_apicuron_reports_on_submitted_at"
+    t.index ["validated_by_id"], name: "index_apicuron_reports_on_validated_by_id"
   end
 
   create_table "autocomplete_suggestions", force: :cascade do |t|
@@ -481,6 +504,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_150000) do
 
   create_table "profiles", force: :cascade do |t|
     t.string "activity", default: [], array: true
+    t.boolean "apicuron_authenticated", default: false, null: false
     t.datetime "created_at", null: false
     t.text "description"
     t.text "email"
@@ -499,6 +523,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_150000) do
     t.string "slug"
     t.string "social_media", default: [], array: true
     t.text "surname"
+    t.datetime "trainer_registered_at"
     t.string "type", default: "Profile"
     t.datetime "updated_at", null: false
     t.integer "user_id"
@@ -710,6 +735,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_10_15_150000) do
     t.index ["user_id"], name: "index_workflows_on_user_id"
   end
 
+  add_foreign_key "apicuron_reports", "users", column: "participant_id", on_delete: :nullify
+  add_foreign_key "apicuron_reports", "users", column: "validated_by_id", on_delete: :nullify
   add_foreign_key "bans", "users"
   add_foreign_key "bans", "users", column: "banner_id"
   add_foreign_key "collaborations", "users"

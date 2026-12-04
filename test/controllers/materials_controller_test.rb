@@ -31,6 +31,35 @@ class MaterialsControllerTest < ActionController::TestCase
   # INDEX, NEW, EDIT, CREATE, SHOW, BREADCRUMBS, TABS, API CHECKS
 
   # INDEX TESTS
+  test 'JSON registration queues an APICURON activity without an HTTP request to APICURON' do
+    @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
+    sign_in @user
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
+      assert_difference('ApicuronReport.count', 1) do
+        post :create, params: { material: { title: 'APICURON API registration', description: 'Training',
+                                           url: 'https://example.org/api-material' }, format: :json }
+      end
+      assert_response :created
+      assert_nil assigns(:material).registration_apicuron_report.approved_at
+      assert_not_requested :post, TeSS::Config.feature["apicuron"]['endpoint']
+    end
+  end
+
+  test 'administrators see successful APICURON reports on material pages' do
+    @user.profile.update_columns(orcid: '0000-0002-1694-233X', orcid_authenticated: true)
+    sign_in users(:admin)
+    with_apicuron_settings(apicuron: { enabled: true }, feature: { material_under_admin_approval: true }) do
+      activity = @material.apicuron_report(activity_term: 'register_material', approved: true)
+      activity.update!(submitted_at: Time.current)
+      get :show, params: { id: @material.id }
+      assert_response :success
+      assert_select '.apicuron-submitted', text: /Report successfully submitted/
+      sign_in @user
+      get :show, params: { id: @material.id }
+      assert_select '.apicuron-activity-status', count: 0
+    end
+  end
+
   test 'should get index' do
     get :index
     assert_response :success
